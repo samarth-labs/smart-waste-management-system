@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartWaste - Operations Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body{font-family:'Inter',system-ui,sans-serif;background:#f1f5f9}
+        .csb::-webkit-scrollbar{width:4px;height:4px}
+        .csb::-webkit-scrollbar-track{background:transparent}
+        .csb::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:99px}
+        .leaflet-control-attribution{display:none!important}
+        .leaflet-bar{border:none!important;box-shadow:0 1px 4px rgba(0,0,0,.08)!important}
+
+        .sidebar-w{width:240px;min-width:240px;transition:width .25s ease,min-width .25s ease}
+        .sidebar-w shut{width:62px;min-width:62px}
+        .sidebar-w.shut .sb-lbl,.sidebar-w.shut .sb-sec,.sidebar-w.shut .sb-goal{display:none}
+        .sidebar-w.shut .sb-item{justify-content:center;padding:9px 0}
+        .sidebar-w.shut .sb-head{justify-content:center}
+        .sidebar-w.shut .sb-head-txt{display:none}
+        .sidebar-w.shut .sb-dot{display:none}
+
+        .mk{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .15s;cursor:pointer}
+        .mk:hover{transform:scale(1.35);z-index:999!important}
+        .mk.s-ok{background:#22c55e}.mk.s-warn{background:#f59e0b}.mk.s-crit{background:#ef4444}.mk.s-off{background:#c0c8d4}.mk.s-rc{background:#6366f1}
+        .mk.s-crit::after,.mk.s-rc::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid;border-color:inherit;animation:pp 2s ease-out infinite;opacity:0}
+        @keyframes pp{0%{transform:scale(1);opacity:.5}100%{transform:scale(2.5);opacity:0}}
+
+        .t-in{transform:translateX(110%);opacity:0}
+        .t-show{transform:translateX(0);opacity:1}
+        .mo{opacity:0;pointer-events:none;transition:opacity .2s}
+        .mo.on{opacity:1;pointer-events:auto}
+        .mo .mb{transform:scale(.96) translateY(6px);transition:transform .2s ease}
+        .mo.on .mb{transform:scale(1) translateY(0)}
+        .dp{opacity:0;transform:translateY(-3px);pointer-events:none;transition:all .12s}
+        .dp.open{opacity:1;transform:translateY(0);pointer-events:auto}
+
+        .ar-dis{opacity:0;transform:translateX(20px);max-height:0;padding:0;margin:0;overflow:hidden}
+
+        body.dk{background:#0c1222;color:#e2e8f0}
+        body.dk .hd{background:#1a2332;border-color:#2a3548}
+        body.dk .cd{background:#1a2332;border-color:#2a3548}
+        body.dk .tm{color:#f1f5f9!important}
+        body.dk .ts{color:#94a3b8!important}
+        body.dk .tmu{color:#64748b!important}
+        body.dk .ib{background:#0c1222;border-color:#2a3548;color:#e2e8f0}
+        body.dk .ib::placeholder{color:#475569}
+        body.dk .ib:focus{background:#1a2332}
+        body.dk .hb:hover{background:#243044}
+        body.dk .bc{border-color:#2a3548!important}
+        body.dk .acr{background:#1a2332;border-color:#2a3548}
+        body.dk .acr.ac{background:rgba(239,68,68,.07);border-color:rgba(239,68,68,.18)}
+        body.dk .acr.aw{background:rgba(245,158,11,.07);border-color:rgba(245,158,11,.18)}
+        body.dk .acr.ai{background:rgba(59,130,246,.07);border-color:rgba(59,130,246,.18)}
+        body.dk .pb{background:#2a3548}
+        body.dk .ta{background:#1a2332;color:#22c55e}
+        body.dk .ti{color:#64748b}
+        body.dk .ti:hover{color:#e2e8f0}
+        body.dk .ac{background:#1a2332;border-color:#2a3548}
+        body.dk .mc{background:#1a2332;border-color:#2a3548}
+        body.dk .mi{background:#0c1222;border-color:#2a3548;color:#e2e8f0}
+        body.dk .mi:focus{border-color:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.12)}
+        body.dk .ddp{background:#1a2332;border-color:#2a3548}
+        body.dk .ddi:hover{background:#243044}
+        body.dk .sg{background:rgba(34,197,94,.06);border-color:rgba(34,197,94,.12)}
+        body.dk .msp{background:rgba(12,18,34,.88)}
+        body.dk .mlg{background:rgba(12,18,34,.9)}
+        body.dk .tbl th{background:#0c1222;color:#94a3b8;border-color:#2a3548}
+        body.dk .tbl td{border-color:#2a3548;color:#cbd5e1}
+        body.dk .tbl tr:hover td{background:#1a2332}
+        body.dk .leaflet-tile-pane{filter:brightness(.65) contrast(1.1) saturate(.9)}
+        body.dk .status-tag{background:#243044;color:#94a3b8}
+        body.dk .status-tag.st-ok{background:rgba(34,197,94,.1);color:#4ade80}
+        body.dk .status-tag.st-warn{background:rgba(245,158,11,.1);color:#fbbf24}
+        body.dk .status-tag.st-crit{background:rgba(239,68,68,.1);color:#f87171}
+
+        @media(max-width:768px){
+            .sidebar-w{position:fixed;left:0;top:0;bottom:0;z-index:200;transform:translateX(-100%);width:240px!important;min-width:240px!important;transition:transform .25s ease}
+            .sidebar-w.mopen{transform:translateX(0)}
+            .sidebar-w.mopen .sb-lbl,.sidebar-w.mopen .sb-sec,.sidebar-w.mopen .sb-goal{display:block!important}
+            .sidebar-w.mopen .sb-item{justify-content:flex-start;padding:9px 14px}
+            .sidebar-w.mopen .sb-head{justify-content:flex-start}
+            .sidebar-w.mopen .sb-head-txt{display:block!important}
+            .sidebar-w.mopen .sb-dot{display:block!important}
+            .mob-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:199;opacity:0;pointer-events:none;transition:opacity .25s}
+            .mob-ov.on{opacity:1;pointer-events:auto}
+        }
+        @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+    </style>
+</head>
+<body class="text-slate-800 antialiased flex h-screen overflow-hidden">
+
+<div class="mob-ov" id="mobOv"></div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar-w bg-[#0a2219] text-white flex flex-col h-full flex-shrink-0 z-30" id="sb">
+    <div>
+        <div class="sb-head flex items-center gap-3 px-5 py-4 border-b border-emerald-950">
+            <div class="w-8 h-8 bg-emerald-500 rounded-lg flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-recycle text-sm text-white"></i></div>
+            <div class="sb-head-txt"><h1 class="font-bold text-[15px] leading-tight tracking-tight">SmartWaste</h1><p class="text-[9px] text-emerald-400 font-medium tracking-widest uppercase">Enterprise</p></div>
+        </div>
+        <nav class="px-3 py-3 space-y-0.5 overflow-y-auto csb" style="max-height:calc(100vh - 180px)">
+            <div class="sb-sec text-[9px] text-emerald-700 font-semibold uppercase tracking-widest px-3 pt-2 pb-1">Main</div>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 bg-emerald-600 text-white rounded-lg text-[13px] font-semibold transition-colors" data-p="dashboard"><i class="fa-solid fa-grid-2 w-4 text-center text-xs"></i><span class="sb-lbl">Dashboard</span></a>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors" data-p="bins"><i class="fa-solid fa-dumpster w-4 text-center text-xs"></i><span class="sb-lbl">Waste Bins</span></a>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors" data-p="collections"><i class="fa-solid fa-truck-fast w-4 text-center text-xs"></i><span class="sb-lbl">Collections</span></a>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors" data-p="routes"><i class="fa-solid fa-route w-4 text-center text-xs"></i><span class="sb-lbl">Routes</span></a>
+            <div class="sb-sec text-[9px] text-emerald-700 font-semibold uppercase tracking-widest px-3 pt-3 pb-1">Facilities</div>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors" data-p="recycling"><i class="fa-solid fa-recycle w-4 text-center text-xs"></i><span class="sb-lbl">Recycling Centers</span></a>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors" data-p="processing"><i class="fa-solid fa-industry w-4 text-center text-xs"></i><span class="sb-lbl">Processing Plants</span></a>
+            <div class="sb-sec text-[9px] text-emerald-700 font-semibold uppercase tracking-widest px-3 pt-3 pb-1">System</div>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors relative" data-p="alerts"><i class="fa-solid fa-bell w-4 text-center text-xs"></i><span class="sb-lbl">Alerts</span><span class="sb-dot absolute right-3 top-1/2 -translate-y-1/2 w-1.5 h-1.5 bg-rose-500 rounded-full"></span></a>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors" data-p="analytics"><i class="fa-solid fa-chart-line w-4 text-center text-xs"></i><span class="sb-lbl">Analytics</span></a>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors" data-p="crm"><i class="fa-solid fa-message w-4 text-center text-xs"></i><span class="sb-lbl">Citizen Reports</span></a>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors" data-p="settings"><i class="fa-solid fa-gear w-4 text-center text-xs"></i><span class="sb-lbl">Settings</span></a>
+        </nav>
+    </div>
+    <div class="p-3">
+        <div class="sb-goal sg bg-emerald-950/50 border border-emerald-900/30 p-3 rounded-xl">
+            <div class="flex items-center gap-1.5 mb-1.5"><i class="fa-solid fa-leaf text-emerald-500 text-[10px]"></i><span class="text-[9px] uppercase font-bold tracking-wider text-emerald-500">2026 Target</span></div>
+            <p class="text-[11px] font-semibold text-slate-300 leading-snug">Net-Zero Emission Operations</p>
+            <div class="w-full bg-emerald-900/70 h-1 rounded-full mt-2 overflow-hidden"><div class="bg-emerald-400 h-full rounded-full transition-all duration-1000" id="goalBar" style="width:0%"></div></div>
+            <p class="text-[9px] text-emerald-600 font-semibold mt-1" id="goalPct">0%</p>
+        </div>
+    </div>
+</aside>
+
+<!-- MAIN -->
+<div class="flex-1 flex flex-col h-full overflow-hidden min-w-0">
+    <!-- TOP BAR -->
+    <header class="hd h-14 bg-white border-b border-slate-200/80 px-5 lg:px-6 flex items-center justify-between flex-shrink-0 z-20 gap-3">
+        <div class="flex items-center gap-2.5">
+            <button id="sbTog" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" aria-label="Toggle sidebar"><i class="fa-solid fa-bars text-xs"></i></button>
+            <div class="relative w-56 lg:w-80 hidden sm:block">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[11px]"></i>
+                <input type="text" id="sIn" placeholder="Search...  Ctrl+K" class="ib w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-[7px] text-[13px] focus:outline-none focus:border-emerald-500 transition-colors text-slate-700">
+                <div id="sDrop" class="dp absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden z-50"></div>
+            </div>
+        </div>
+        <div class="flex items-center gap-2.5">
+            <span id="clock" class="text-[11px] font-semibold text-slate-400 hidden md:block tabular-nums tracking-tight"></span>
+            <button id="dkTog" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" title="Toggle theme"><i class="fa-solid fa-moon text-xs"></i></button>
+            <div class="relative">
+                <button id="nBtn" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer relative" aria-label="Notifications"><i class="fa-regular fa-bell text-sm"></i><span id="nBadge" class="absolute -top-0.5 -right-0.5 bg-rose-500 text-white text-[8px] font-bold w-3.5 h-3.5 rounded-full flex items-center justify-center ring-2 ring-white">5</span></button>
+                <div id="nPanel" class="dp ddp absolute right-0 top-full mt-1.5 w-72 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden z-50">
+                    <div class="px-3 py-2 border-b border-slate-100 flex justify-between items-center"><span class="text-[11px] font-semibold text-slate-700">Notifications</span><button id="nClear" class="text-[10px] font-semibold text-emerald-600 hover:underline cursor-pointer">Mark read</button></div>
+                    <div id="nList" class="max-h-56 overflow-y-auto csb"></div>
+                </div>
+            </div>
+            <div class="w-px h-6 bg-slate-200 mx-0.5"></div>
+            <div class="flex items-center gap-2 cursor-pointer hover:bg-slate-50 rounded-lg px-1.5 py-1 transition-colors">
+                <div class="w-7 h-7 bg-emerald-600 text-white rounded-md font-bold flex items-center justify-center text-[10px]">HQ</div>
+                <span class="text-[12px] font-semibold text-slate-700 hidden lg:block">Admin</span>
+                <i class="fa-solid fa-chevron-down text-[8px] text-slate-400 hidden lg:block"></i>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENT -->
+    <main class="flex-1 overflow-y-auto p-5 lg:p-6 space-y-5 csb">
+        <!-- Header -->
+        <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+            <div><h2 class="text-lg font-bold tm text-slate-900 tracking-tight">Nashik SmartWaste Dashboard</h2><p class="text-[12px] ts text-slate-500">Nashik Municipal Corporation — Real-time waste management telemetry — <span id="dateD"></span></p></div>
+            <div class="flex items-center gap-2">
+                <button id="expBtn" class="h-8 px-3 bg-white border border-slate-200 rounded-lg flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer hover:bg-slate-50 transition-colors"><i class="fa-solid fa-download text-[10px] text-slate-400"></i>Export</button>
+                <button id="refBtn" class="h-8 px-3 bg-white border border-slate-200 rounded-lg flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer hover:bg-slate-50 transition-colors"><i class="fa-solid fa-rotate-right text-[10px] text-slate-400"></i>Refresh</button>
+            </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5" id="kpiG">
+            <div class="cd bg-white p-4 rounded-xl border border-slate-100 hover:shadow-sm transition-shadow">
+                <div class="flex justify-between items-start"><div><p class="text-[10px] font-semibold tmu text-slate-400 uppercase tracking-wider">Waste Collected</p><p class="text-[22px] font-extrabold tm text-slate-900 mt-0.5 tracking-tight leading-none"><span class="kc" data-t="128.6" data-d="1">0</span> <span class="text-[11px] font-semibold tmu text-slate-400">Tons</span></p></div><div class="w-9 h-9 bg-emerald-50 text-emerald-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-weight-hanging"></i></div></div>
+                <div class="mt-3 pt-2.5 border-t border-slate-50 flex items-center gap-1.5 text-[11px]"><span class="bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-bold text-[10px] flex items-center gap-0.5"><i class="fa-solid fa-caret-up text-[9px]"></i>12.5%</span><span class="tmu text-slate-400 font-medium">vs yesterday</span></div>
+            </div>
+            <div class="cd bg-white p-4 rounded-xl border border-slate-100 hover:shadow-sm transition-shadow">
+                <div class="flex justify-between items-start"><div><p class="text-[10px] font-semibold tmu text-slate-400 uppercase tracking-wider">Active Bins</p><p class="text-[22px] font-extrabold tm text-slate-900 mt-0.5 tracking-tight leading-none"><span class="kc" data-t="1245" data-d="0">0</span> <span class="text-[11px] font-semibold tmu text-slate-400">of 1,295</span></p></div><div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-satellite-dish"></i></div></div>
+                <div class="mt-3 pt-2.5 border-t border-slate-50 flex items-center gap-1.5 text-[11px]"><span class="bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded font-bold text-[10px] flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>95% online</span><span class="tmu text-slate-400 font-medium">50 offline</span></div>
+            </div>
+            <div class="cd bg-white p-4 rounded-xl border border-slate-100 hover:shadow-sm transition-shadow">
+                <div class="flex justify-between items-start"><div><p class="text-[10px] font-semibold tmu text-slate-400 uppercase tracking-wider">Collections Today</p><p class="text-[22px] font-extrabold tm text-slate-900 mt-0.5 tracking-tight leading-none"><span class="kc" data-t="78" data-d="0">0</span> <span class="text-[11px] font-semibold tmu text-slate-400">of 96</span></p></div><div class="w-9 h-9 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-truck-fast"></i></div></div>
+                <div class="mt-3 pt-2.5 border-t border-slate-50 flex items-center gap-1.5 text-[11px]"><span class="bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded font-bold text-[10px] flex items-center gap-0.5"><i class="fa-solid fa-caret-up text-[9px]"></i>8%</span><span class="tmu text-slate-400 font-medium">completion rate</span></div>
+            </div>
+            <div class="cd bg-white p-4 rounded-xl border border-slate-100 hover:shadow-sm transition-shadow">
+                <div class="flex justify-between items-start"><div><p class="text-[10px] font-semibold tmu text-slate-400 uppercase tracking-wider">Recycling Rate</p><p class="text-[22px] font-extrabold tm text-slate-900 mt-0.5 tracking-tight leading-none"><span class="kc" data-t="62.4" data-d="1">0</span>%</p></div><div class="w-9 h-9 bg-violet-50 text-violet-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-leaf"></i></div></div>
+                <div class="mt-3 pt-2.5 border-t border-slate-50 flex items-center gap-1.5 text-[11px]"><span class="bg-violet-50 text-violet-700 px-1.5 py-0.5 rounded font-bold text-[10px] flex items-center gap-0.5"><i class="fa-solid fa-caret-up text-[9px]"></i>5.2%</span><span class="tmu text-slate-400 font-medium">vs 7-day avg</span></div>
+            </div>
+        </div>
+
+        <!-- MAP + ALERTS -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 cd bg-white rounded-xl border border-slate-100 overflow-hidden flex flex-col" style="height:380px">
+                <div class="px-4 py-2.5 flex justify-between items-center border-b bc border-slate-100 flex-shrink-0">
+                    <div class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span class="text-[12px] font-semibold tm text-slate-800">Live Map</span></div>
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-2.5 text-[9px] font-semibold text-slate-400">
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Normal</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Warning</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Critical</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-300"></span>Offline</span>
+                            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Recycling</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex flex-1 relative min-h-0">
+                    <div id="map" class="flex-1 bg-slate-50 z-10 h-full"></div>
+                    <div class="msp w-48 p-3 border-l bc border-slate-100 bg-slate-50/60 flex flex-col justify-between z-20 overflow-y-auto csb">
+                        <div>
+                            <p class="text-[9px] font-semibold tmu text-slate-400 uppercase tracking-wider mb-3">Bin Status</p>
+                            <div class="relative w-24 h-24 mx-auto mb-3"><canvas id="binDonut"></canvas><div class="absolute inset-0 flex flex-col items-center justify-center"><span class="text-[16px] font-extrabold tm text-slate-800 leading-none">1,245</span><span class="text-[8px] font-semibold tmu text-slate-400 mt-0.5">Active</span></div></div>
+                            <div class="space-y-1 text-[10px] font-medium text-slate-500">
+                                <div class="flex justify-between"><span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Empty</span><span class="tm text-slate-700 font-bold">562</span></div>
+                                <div class="flex justify-between"><span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Medium</span><span class="tm text-slate-700 font-bold">512</span></div>
+                                <div class="flex justify-between"><span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Full</span><span class="tm text-slate-700 font-bold">121</span></div>
+                                <div class="flex justify-between"><span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-slate-300"></span>Offline</span><span class="tm text-slate-700 font-bold">50</span></div>
+                            </div>
+                        </div>
+                        <button id="nodeDir" class="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-bold rounded-lg transition-colors cursor-pointer mt-3">Node Directory</button>
+                    </div>
+                </div>
+            </div>
+            <div class="cd bg-white rounded-xl border border-slate-100 flex flex-col" style="height:380px">
+                <div class="px-4 py-2.5 flex justify-between items-center border-b bc border-slate-100 flex-shrink-0">
+                    <span class="text-[12px] font-semibold tm text-slate-800">Alerts</span>
+                    <div class="flex items-center gap-1.5">
+                        <button class="af text-[9px] font-bold bg-slate-100 tmu text-slate-600 px-2 py-0.5 rounded cursor-pointer" data-f="all">All</button>
+                        <button class="af text-[9px] font-bold ti text-slate-400 px-2 py-0.5 rounded cursor-pointer hover:text-slate-600" data-f="critical">Critical</button>
+                        <button id="aClr" class="text-[9px] font-bold text-rose-500 hover:underline cursor-pointer ml-1">Clear</button>
+                    </div>
+                </div>
+                <div id="aList" class="flex-1 overflow-y-auto csb p-2.5 space-y-2"></div>
+            </div>
+        </div>
+
+        <!-- RECYCLING CENTERS + CHARTS -->
+        <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+            <!-- Recycling Centers Table -->
+            <div class="lg:col-span-3 cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+                <div class="px-4 py-2.5 flex justify-between items-center border-b bc border-slate-100">
+                    <div class="flex items-center gap-2"><span class="text-[12px] font-semibold tm text-slate-800">Recycling Centers</span><span class="text-[9px] font-bold bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded">6 Active</span></div>
+                    <button id="addRcBtn" class="text-[10px] font-semibold text-emerald-600 hover:underline cursor-pointer flex items-center gap-1"><i class="fa-solid fa-plus text-[8px]"></i>Add Center</button>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="tbl w-full text-[11px]">
+                        <thead><tr class="border-b bc border-slate-100">
+                            <th class="text-left px-4 py-2 font-semibold tmu text-slate-400 text-[10px] uppercase tracking-wider">Center</th>
+                            <th class="text-left px-3 py-2 font-semibold tmu text-slate-400 text-[10px] uppercase tracking-wider">Zone</th>
+                            <th class="text-left px-3 py-2 font-semibold tmu text-slate-400 text-[10px] uppercase tracking-wider">Capacity</th>
+                            <th class="text-left px-3 py-2 font-semibold tmu text-slate-400 text-[10px] uppercase tracking-wider">Processed Today</th>
+                            <th class="text-left px-3 py-2 font-semibold tmu text-slate-400 text-[10px] uppercase tracking-wider">Status</th>
+                            <th class="text-right px-4 py-2 font-semibold tmu text-slate-400 text-[10px] uppercase tracking-wider">Action</th>
+                        </tr></thead>
+                        <tbody id="rcBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Collection Trend -->
+            <div class="lg:col-span-2 cd bg-white rounded-xl border border-slate-100 p-4 flex flex-col">
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-[12px] font-semibold tm text-slate-800">Collection Trend</span>
+                    <div class="bg-slate-100 p-0.5 rounded flex text-[10px] font-semibold" id="cTabs">
+                        <button class="ct px-2 py-0.5 rounded ta bg-white shadow-sm tm text-emerald-700 cursor-pointer" data-p="daily">D</button>
+                        <button class="ct px-2 py-0.5 rounded ti text-slate-400 hover:text-slate-600 cursor-pointer" data-p="weekly">W</button>
+                        <button class="ct px-2 py-0.5 rounded ti text-slate-400 hover:text-slate-600 cursor-pointer" data-p="monthly">M</button>
+                    </div>
+                </div>
+                <div class="flex-1 min-h-0 relative"><canvas id="trendC"></canvas></div>
+            </div>
+        </div>
+
+        <!-- BOTTOM ROW: Waste Mix + Fleet + Weather + Sectors -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Waste Composition -->
+            <div class="cd bg-white rounded-xl border border-slate-100 p-4">
+                <div class="flex justify-between items-center mb-3"><span class="text-[12px] font-semibold tm text-slate-800">Waste Mix</span></div>
+                <div class="flex items-center gap-3">
+                    <div class="w-24 h-24 relative flex-shrink-0"><canvas id="wasteC"></canvas></div>
+                    <div class="space-y-1.5 text-[10px] font-medium text-slate-500 flex-1">
+                        <div class="flex justify-between"><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Organic</span><span class="tm text-slate-700 font-bold">48%</span></div>
+                        <div class="flex justify-between"><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-teal-400"></span>Recyclable</span><span class="tm text-slate-700 font-bold">28%</span></div>
+                        <div class="flex justify-between"><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Plastics</span><span class="tm text-slate-700 font-bold">12%</span></div>
+                        <div class="flex justify-between"><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-400"></span>Hazardous</span><span class="tm text-slate-700 font-bold">5%</span></div>
+                        <div class="flex justify-between"><span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-300"></span>Other</span><span class="tm text-slate-700 font-bold">7%</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Fleet -->
+            <div class="cd bg-white rounded-xl border border-slate-100 p-4">
+                <div class="flex justify-between items-center mb-3"><span class="text-[12px] font-semibold tm text-slate-800">Fleet Status</span><span class="text-[10px] tmu text-slate-400 font-medium">24 vehicles</span></div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="flex items-center gap-2"><div class="w-7 h-7 bg-emerald-50 text-emerald-600 rounded-md flex items-center justify-center text-xs"><i class="fa-solid fa-truck-moving"></i></div><div><p class="text-[15px] font-extrabold tm text-slate-900 leading-none">14</p><p class="text-[9px] tmu text-slate-400 font-medium">En Route</p></div></div>
+                    <div class="flex items-center gap-2"><div class="w-7 h-7 bg-blue-50 text-blue-600 rounded-md flex items-center justify-center text-xs"><i class="fa-solid fa-rotate-left"></i></div><div><p class="text-[15px] font-extrabold tm text-slate-900 leading-none">6</p><p class="text-[9px] tmu text-slate-400 font-medium">Returning</p></div></div>
+                    <div class="flex items-center gap-2"><div class="w-7 h-7 bg-amber-50 text-amber-600 rounded-md flex items-center justify-center text-xs"><i class="fa-solid fa-wrench"></i></div><div><p class="text-[15px] font-extrabold tm text-slate-900 leading-none">3</p><p class="text-[9px] tmu text-slate-400 font-medium">Maintenance</p></div></div>
+                    <div class="flex items-center gap-2"><div class="w-7 h-7 bg-slate-100 text-slate-500 rounded-md flex items-center justify-center text-xs"><i class="fa-solid fa-square-parking"></i></div><div><p class="text-[15px] font-extrabold tm text-slate-900 leading-none">1</p><p class="text-[9px] tmu text-slate-400 font-medium">Idle</p></div></div>
+                </div>
+            </div>
+
+            <!-- Weather + AQI -->
+            <div class="cd bg-white rounded-xl border border-slate-100 p-4">
+                <p class="text-[10px] font-semibold tmu text-slate-400 uppercase tracking-wider mb-2">Environment Sensors</p>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="text-amber-500 text-2xl"><i class="fa-solid fa-cloud-sun"></i></div>
+                        <div><p class="text-[20px] font-extrabold tm text-slate-900 leading-none">32°C</p><p class="text-[10px] tmu text-slate-400 font-medium">Partly Cloudy</p></div>
+                    </div>
+                    <div class="text-right border-l bc border-slate-100 pl-3">
+                        <p class="text-[9px] font-semibold tmu text-slate-400 uppercase">AQI</p>
+                        <p class="text-[20px] font-extrabold text-emerald-600 leading-none">42</p>
+                        <span class="status-tag st-ok text-[8px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 inline-block mt-0.5">Good</span>
+                    </div>
+                </div>
+                <div class="flex gap-3 mt-2.5 text-[9px] text-slate-400 font-medium"><span><i class="fa-solid fa-droplet text-blue-400 mr-0.5"></i>45%</span><span><i class="fa-solid fa-wind text-slate-400 mr-0.5"></i>12 km/h</span><span><i class="fa-solid fa-eye text-slate-400 mr-0.5"></i>8 km</span></div>
+            </div>
+
+            <!-- Sector Performance -->
+            <div class="cd bg-white rounded-xl border border-slate-100 p-4">
+                <div class="flex justify-between items-center mb-2.5"><span class="text-[12px] font-semibold tm text-slate-800">Sector Score</span><span class="text-[10px] text-emerald-600 font-semibold cursor-pointer hover:underline" id="secBtn">Details</span></div>
+                <div class="space-y-2.5 text-[10px]">
+                   <div><div class="flex justify-between font-semibold text-slate-600 mb-1"><span>Panchavati Zone</span><span class="tm text-slate-800">92%</span></div><div class="pb bg-slate-100 h-1 rounded-full"><div class="bg-emerald-500 h-full rounded-full transition-all duration-1000" style="width:0%" data-w="92%"></div></div></div>
+<div><div class="flex justify-between font-semibold text-slate-600 mb-1"><span>Satpur Industrial</span><span class="tm text-slate-800">88%</span></div><div class="pb bg-slate-100 h-1 rounded-full"><div class="bg-emerald-500 h-full rounded-full transition-all duration-1000" style="width:0%" data-w="88%"></div></div></div>
+<div><div class="flex justify-between font-semibold text-slate-600 mb-1"><span>CIDCO Zone</span><span class="tm text-slate-800">76%</span></div><div class="pb bg-slate-100 h-1 rounded-full"><div class="bg-amber-500 h-full rounded-full transition-all duration-1000" style="width:0%" data-w="76%"></div></div></div>
+<div><div class="flex justify-between font-semibold text-slate-600 mb-1"><span>Gangapur Road</span><span class="tm text-slate-800">71%</span></div><div class="pb bg-slate-100 h-1 rounded-full"><div class="bg-amber-400 h-full rounded-full transition-all duration-1000" style="width:0%" data-w="71%"></div></div></div>
+            </div>
+        </div>
+
+        <!-- QUICK ACTIONS -->
+        <div class="flex items-center justify-between mb-1"><span class="text-[12px] font-semibold tm text-slate-800">Quick Actions</span></div>
+<div class="flex flex-wrap gap-3">
+    <button class="ac cd bg-white px-3 py-2.5 rounded-xl border border-slate-200/60 flex items-center gap-2.5 hover:shadow-sm hover:border-emerald-400 transition-all text-left cursor-pointer group flex-1 min-w-[155px]" data-m="provM"><div class="w-8 h-8 bg-slate-100 text-slate-600 group-hover:bg-emerald-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-plus"></i></div><div><p class="text-[11px] font-semibold tm text-slate-800">Add Bin</p><p class="text-[9px] tmu text-slate-400">Deploy IoT node</p></div></button>
+    <button class="ac cd bg-white px-3 py-2.5 rounded-xl border border-slate-200/60 flex items-center gap-2.5 hover:shadow-sm hover:border-blue-400 transition-all text-left cursor-pointer group flex-1 min-w-[155px]" data-m="routeM"><div class="w-8 h-8 bg-slate-100 text-slate-600 group-hover:bg-blue-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-calendar-plus"></i></div><div><p class="text-[11px] font-semibold tm text-slate-800">Schedule Route</p><p class="text-[9px] tmu text-slate-400">Plan dispatch</p></div></button>
+    <button class="ac cd bg-white px-3 py-2.5 rounded-xl border border-slate-200/60 flex items-center gap-2.5 hover:shadow-sm hover:border-violet-400 transition-all text-left cursor-pointer group flex-1 min-w-[155px]" data-m="auditM"><div class="w-8 h-8 bg-slate-100 text-slate-600 group-hover:bg-violet-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-file-export"></i></div><div><p class="text-[11px] font-semibold tm text-slate-800">Export Report</p><p class="text-[9px] tmu text-slate-400">Compliance data</p></div></button>
+    <button class="ac cd bg-white px-3 py-2.5 rounded-xl border border-slate-200/60 flex items-center gap-2.5 hover:shadow-sm hover:border-orange-400 transition-all text-left cursor-pointer group flex-1 min-w-[155px]" data-m="bcastM"><div class="w-8 h-8 bg-slate-100 text-slate-600 group-hover:bg-orange-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-bullhorn"></i></div><div><p class="text-[11px] font-semibold tm text-slate-800">Broadcast</p><p class="text-[9px] tmu text-slate-400">Alert operators</p></div></button>
+    <button class="ac cd bg-white px-3 py-2.5 rounded-xl border border-slate-200/60 flex items-center gap-2.5 hover:shadow-sm hover:border-teal-400 transition-all text-left cursor-pointer group flex-1 min-w-[155px]" data-m="otaM"><div class="w-8 h-8 bg-slate-100 text-slate-600 group-hover:bg-teal-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-microchip animate-pulse"></i></div><div><p class="text-[11px] font-semibold tm text-slate-800">OTA Ping</p><p class="text-[9px] tmu text-slate-400">Firmware check</p></div></button>
+</div>
+    </main>
+</div>
+
+<!-- TOASTS -->
+<div id="tBox" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-1.5 pointer-events-none"></div>
+
+<!-- MODALS -->
+<div class="mo fixed inset-0 bg-black/35 backdrop-blur-sm z-[500] flex items-center justify-center" id="provM"><div class="mb mc bg-white rounded-xl w-[90%] max-w-sm shadow-xl overflow-hidden"><div class="p-4 border-b bc border-slate-100 flex justify-between items-center"><h3 class="text-[13px] font-bold tm text-slate-900">Add New Bin</h3><button class="mx w-7 h-7 bg-slate-50 hover:bg-slate-100 rounded-md flex items-center justify-center text-slate-400 cursor-pointer"><i class="fa-solid fa-xmark text-xs"></i></button></div><div class="p-4 space-y-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Bin ID</label><input type="text" class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors" placeholder="WB-1400"></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Location</label><input type="text" class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors" placeholder="Address or coordinates"></div><div class="grid grid-cols-2 gap-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Type</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>General</option><option>Recyclable</option><option>Organic</option><option>Hazardous</option></select></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Zone</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>Panchavati</option><option>College Road</option><option>Satpur Industrial</option><option>Ambad</option><option>Gangapur Road</option><option>CIDCO</option><option>Deolali</option><option>Nashik Road</option><option>Pathardi</option><option>Canadawadi</option></select></div></div></div><div class="p-4 border-t bc border-slate-100 flex justify-end gap-2"><button class="mx px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50 rounded-lg cursor-pointer">Cancel</button><button id="binSubmit" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg cursor-pointer">Add Bin</button></div></div></div>
+
+<div class="mo fixed inset-0 bg-black/35 backdrop-blur-sm z-[500] flex items-center justify-center" id="routeM"><div class="mb mc bg-white rounded-xl w-[90%] max-w-sm shadow-xl overflow-hidden"><div class="p-4 border-b bc border-slate-100 flex justify-between items-center"><h3 class="text-[13px] font-bold tm text-slate-900">Schedule Route</h3><button class="mx w-7 h-7 bg-slate-50 hover:bg-slate-100 rounded-md flex items-center justify-center text-slate-400 cursor-pointer"><i class="fa-solid fa-xmark text-xs"></i></button></div><div class="p-4 space-y-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Route</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>R-01 Panchavati Loop</option><option>R-05 College Road Circuit</option><option>R-12 Satpur Industrial</option><option>R-18 CIDCO-Gangapur</option></select></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Time</label><input type="datetime-local" class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors"></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Priority</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>Standard</option><option>High</option><option>Emergency</option></select></div></div><div class="p-4 border-t bc border-slate-100 flex justify-end gap-2"><button class="mx px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50 rounded-lg cursor-pointer">Cancel</button><button class="ms px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg cursor-pointer">Schedule</button></div></div></div>
+
+<div class="mo fixed inset-0 bg-black/35 backdrop-blur-sm z-[500] flex items-center justify-center" id="auditM"><div class="mb mc bg-white rounded-xl w-[90%] max-w-sm shadow-xl overflow-hidden"><div class="p-4 border-b bc border-slate-100 flex justify-between items-center"><h3 class="text-[13px] font-bold tm text-slate-900">Export Report</h3><button class="mx w-7 h-7 bg-slate-50 hover:bg-slate-100 rounded-md flex items-center justify-center text-slate-400 cursor-pointer"><i class="fa-solid fa-xmark text-xs"></i></button></div><div class="p-4 space-y-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Report Type</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>Collection Efficiency</option><option>Recycling Analysis</option><option>Route Metrics</option><option>Full Audit</option></select></div><div class="grid grid-cols-2 gap-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">From</label><input type="date" class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors"></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">To</label><input type="date" class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors"></div></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Format</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>CSV</option><option>PDF</option><option>JSON</option></select></div></div><div class="p-4 border-t bc border-slate-100 flex justify-end gap-2"><button class="mx px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50 rounded-lg cursor-pointer">Cancel</button><button class="ms px-4 py-1.5 bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold rounded-lg cursor-pointer">Export</button></div></div></div>
+
+<div class="mo fixed inset-0 bg-black/35 backdrop-blur-sm z-[500] flex items-center justify-center" id="bcastM"><div class="mb mc bg-white rounded-xl w-[90%] max-w-sm shadow-xl overflow-hidden"><div class="p-4 border-b bc border-slate-100 flex justify-between items-center"><h3 class="text-[13px] font-bold tm text-slate-900">Broadcast Alert</h3><button class="mx w-7 h-7 bg-slate-50 hover:bg-slate-100 rounded-md flex items-center justify-center text-slate-400 cursor-pointer"><i class="fa-solid fa-xmark text-xs"></i></button></div><div class="p-4 space-y-3"><div class="grid grid-cols-2 gap-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Severity</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>Info</option><option>Warning</option><option>Critical</option></select></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Zone</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>All Zones</option><option>Panchavati</option><option>College Road</option><option>Satpur Industrial</option><option>Ambad</option><option>Gangapur Road</option><option>CIDCO</option><option>Deolali</option><option>Nashik Road</option><option>Pathardi</option><option>Canadawadi</option></select></div></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Message</label><textarea class="mi w-full h-20 px-3 py-2 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors resize-none" placeholder="Enter message..."></textarea></div></div><div class="p-4 border-t bc border-slate-100 flex justify-end gap-2"><button class="mx px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50 rounded-lg cursor-pointer">Cancel</button><button class="ms px-4 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold rounded-lg cursor-pointer">Send</button></div></div></div>
+
+<div class="mo fixed inset-0 bg-black/35 backdrop-blur-sm z-[500] flex items-center justify-center" id="otaM"><div class="mb mc bg-white rounded-xl w-[90%] max-w-sm shadow-xl overflow-hidden"><div class="p-4 border-b bc border-slate-100 flex justify-between items-center"><h3 class="text-[13px] font-bold tm text-slate-900">OTA Diagnostic</h3><button class="mx w-7 h-7 bg-slate-50 hover:bg-slate-100 rounded-md flex items-center justify-center text-slate-400 cursor-pointer"><i class="fa-solid fa-xmark text-xs"></i></button></div><div class="p-4 space-y-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Scope</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>All Active (1,195)</option><option>Offline Only (50)</option><option>Critical Zone (121)</option></select></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Type</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>Connectivity Ping</option><option>Sensor Calibration</option><option>Firmware Audit</option><option>Full Suite</option></select></div><div class="bg-slate-50 rounded-lg p-2.5 text-[10px] text-slate-500 leading-relaxed"><i class="fa-solid fa-circle-info text-blue-500 mr-1"></i>Packets sent to target nodes. Results in Analytics Hub within 2-5 min.</div></div><div class="p-4 border-t bc border-slate-100 flex justify-end gap-2"><button class="mx px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50 rounded-lg cursor-pointer">Cancel</button><button class="ms px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold rounded-lg cursor-pointer">Initiate</button></div></div></div>
+
+<!-- Add Recycling Center Modal -->
+<div class="mo fixed inset-0 bg-black/35 backdrop-blur-sm z-[500] flex items-center justify-center" id="addRcM"><div class="mb mc bg-white rounded-xl w-[90%] max-w-sm shadow-xl overflow-hidden"><div class="p-4 border-b bc border-slate-100 flex justify-between items-center"><h3 class="text-[13px] font-bold tm text-slate-900">Add Recycling Center</h3><button class="mx w-7 h-7 bg-slate-50 hover:bg-slate-100 rounded-md flex items-center justify-center text-slate-400 cursor-pointer"><i class="fa-solid fa-xmark text-xs"></i></button></div><div class="p-4 space-y-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Center Name</label><input type="text" class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors" placeholder="e.g. Eastside Recycling Hub"></div><div class="grid grid-cols-2 gap-3"><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Zone</label><select class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 bg-white cursor-pointer"><option>Panchavati</option><option>College Road</option><option>Satpur Industrial</option><option>Ambad</option><option>Gangapur Road</option><option>CIDCO</option><option>Deolali</option><option>Nashik Road</option><option>Pathardi</option><option>Canadawadi</option></select></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Capacity (Tons/Day)</label><input type="number" class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors" placeholder="50"></div></div><div><label class="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1">Address</label><input type="text" class="mi w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] outline-none focus:border-emerald-500 transition-colors" placeholder="Full address"></div></div><div class="p-4 border-t bc border-slate-100 flex justify-end gap-2"><button class="mx px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50 rounded-lg cursor-pointer">Cancel</button><button id="rcSubmit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold rounded-lg cursor-pointer">Add Center</button></div></div></div>
+
+<!-- Sector Detail Modal -->
+<div class="mo fixed inset-0 bg-black/35 backdrop-blur-sm z-[500] flex items-center justify-center" id="secM"><div class="mb mc bg-white rounded-xl w-[90%] max-w-md shadow-xl overflow-hidden"><div class="p-4 border-b bc border-slate-100 flex justify-between items-center"><h3 class="text-[13px] font-bold tm text-slate-900" id="secTitle">Sector Details</h3><button class="mx w-7 h-7 bg-slate-50 hover:bg-slate-100 rounded-md flex items-center justify-center text-slate-400 cursor-pointer"><i class="fa-solid fa-xmark text-xs"></i></button></div><div class="p-4" id="secBody"></div><div class="p-4 border-t bc border-slate-100 flex justify-end"><button class="mx px-3 py-1.5 text-[11px] font-semibold text-slate-500 hover:bg-slate-50 rounded-lg cursor-pointer">Close</button></div></div></div>
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+
+    /* DATA */
+    const searchD=[
+       {i:'fa-dumpster',l:'WB-1023',m:'Satpur Industrial, Nashik',s:'Critical'},
+{i:'fa-dumpster',l:'WB-1047',m:'Ambad MIDC, Nashik',s:'Critical'},
+{i:'fa-dumpster',l:'WB-056',m:'Mumbai Naka, Nashik',s:'Warning'},
+{i:'fa-dumpster',l:'WB-001',m:'Panchavati, Nashik',s:'Normal'},
+{i:'fa-dumpster',l:'WB-042',m:'College Road, Nashik',s:'Warning'},
+{i:'fa-dumpster',l:'WB-0412',m:'Nashik Road, Nashik',s:'Offline'},
+{i:'fa-route',l:'Route R-01',m:'Panchavati Loop',s:'Active'},
+{i:'fa-route',l:'Route R-12',m:'Satpur Express',s:'Delayed'},
+{i:'fa-truck-fast',l:'TR-01',m:'En Route — Nashik',s:''},
+{i:'fa-recycle',l:'RC-01 Panchavati MRF',m:'Panchavati',s:'Active'},
+{i:'fa-recycle',l:'RC-02 Satpur Hub',m:'Satpur Industrial',s:'Active'},
+{i:'fa-industry',l:'PP-01 Nashik Plant',m:'Ambad MIDC',s:'Active'},
+    ];
+
+    const alertD=[
+      {id:1,type:'critical',icon:'fa-triangle-exclamation',t:'Capacity Overrun',d:'Node WB-1023 at 92% — Satpur Industrial, Nashik.',time:'2m'},
+{id:2,type:'critical',icon:'fa-triangle-exclamation',t:'Sensor Offline',d:'WB-0412 unresponsive 45 min — Nashik Road.',time:'8m'},
+{id:3,type:'warning',icon:'fa-route',t:'Route R-12 Delayed',d:'+20 min deviation on Satpur Express.',time:'15m'},
+        {id:4,type:'warning',icon:'fa-gauge-high',t:'Anomalous Fill Rate',d:'Zone B 2x faster than baseline.',time:'32m'},
+        {id:5,type:'info',icon:'fa-gears',t:'TR-08 Maintenance',d:'Interval service flags triggered.',time:'1h'},
+    ];
+
+
+    const rcData=[
+    {id:'RC-01',name:'Panchavati MRF',zone:'Panchavati',cap:85,used:62,processed:'18.4 T',status:'active'},
+    {id:'RC-02',name:'Satpur Recycling Hub',zone:'Satpur Industrial',cap:120,used:98,processed:'31.2 T',status:'active'},
+    {id:'RC-03',name:'CIDCO Waste Center',zone:'CIDCO',cap:60,used:51,processed:'12.8 T',status:'warning'},
+    {id:'RC-04',name:'Ambad Processing',zone:'Ambad',cap:45,used:22,processed:'6.1 T',status:'active'},
+    {id:'RC-05',name:'Deolali Eco-Center',zone:'Deolali',cap:75,used:68,processed:'16.9 T',status:'active'},
+    {id:'RC-06',name:'Nashik Road Depot',zone:'Nashik Road',cap:40,used:0,processed:'0 T',status:'maintenance'},
+];
+    
+
+    const mapN=[
+    {c:[19.9975,73.7898],s:'ok',id:'WB-001',l:'Panchavati, Nashik',cp:'22%'},
+    {c:[20.0055,73.7618],s:'warn',id:'WB-042',l:'College Road, Nashik',cp:'64%'},
+    {c:[19.9870,73.8100],s:'crit',id:'WB-1023',l:'Satpur Industrial, Nashik',cp:'92%'},
+    {c:[20.0100,73.7550],s:'ok',id:'WB-018',l:'Indira Nagar, Nashik',cp:'11%'},
+    {c:[19.9900,73.7700],s:'warn',id:'WB-056',l:'Mumbai Naka, Nashik',cp:'58%'},
+    {c:[19.9750,73.8000],s:'crit',id:'WB-1047',l:'Ambad MIDC, Nashik',cp:'88%'},
+    {c:[20.0150,73.8200],s:'ok',id:'WB-073',l:'Gangapur Road, Nashik',cp:'19%'},
+    {c:[19.9920,73.8350],s:'ok',id:'WB-091',l:'CIDCO, Nashik',cp:'33%'},
+    {c:[19.9680,73.7450],s:'warn',id:'WB-115',l:'Pathardi Phata, Nashik',cp:'71%'},
+    {c:[20.0250,73.7400],s:'ok',id:'WB-134',l:'Deolali Camp, Nashik',cp:'8%'},
+    {c:[19.9600,73.8150],s:'off',id:'WB-0412',l:'Nashik Road, Nashik',cp:'Offline'},
+    {c:[20.0300,73.7800],s:'off',id:'WB-0389',l:'Igatpuri Road, Nashik',cp:'Offline'},
+    {c:[20.0080,73.7900],s:'ok',id:'WB-201',l:'Shivaji Nagar, Nashik',cp:'27%'},
+    {c:[19.9780,73.7550],s:'warn',id:'WB-178',l:'Canadawadi, Nashik',cp:'52%'},
+];
+    
+
+    const rcCoords=[
+    {c:[19.9800,73.8250],id:'RC-01',name:'Panchavati MRF'},
+    {c:[19.9950,73.7500],id:'RC-02',name:'Satpur Recycling Hub'},
+    {c:[20.0000,73.8100],id:'RC-03',name:'CIDCO Waste Center'},
+    {c:[19.9700,73.7600],id:'RC-04',name:'Ambad Processing'},
+    {c:[20.0200,73.7300],id:'RC-05',name:'Deolali Eco-Center'},
+];
+
+    const chartD={
+        daily:{l:['14May','15','16','17','18','19','20May'],d:[110,130,142,125,155,138,175]},
+        weekly:{l:['W1','W2','W3','W4','W5','W6','W7'],d:[680,750,820,790,870,830,910]},
+        monthly:{l:['Nov','Dec','Jan','Feb','Mar','Apr','May'],d:[2800,3100,2950,3200,3400,3250,3580]},
+    };
+
+    const sectors={
+    'Panchavati Zone':{sc:92,bins:312,col:'42.3 T',rate:'68%'},
+    'Satpur Industrial':{sc:88,bins:445,col:'51.8 T',rate:'64%'},
+    'CIDCO Zone':{sc:76,bins:289,col:'24.1 T',rate:'52%'},
+    'Gangapur Road':{sc:71,bins:199,col:'10.4 T',rate:'48%'},
+};
+
+    /* TOAST */
+    function toast(m,t='info'){const b=document.getElementById('tBox'),e=document.createElement('div');const c={ok:'border-l-emerald-500',err:'border-l-rose-500',info:'border-l-blue-500',warn:'border-l-amber-500'};const ic={ok:'fa-circle-check text-emerald-400',err:'fa-circle-xmark text-rose-400',info:'fa-circle-info text-blue-400',warn:'fa-triangle-exclamation text-amber-400'};e.className=`t-in pointer-events-auto bg-slate-900 text-white px-3.5 py-2.5 rounded-lg shadow-lg flex items-center gap-2 text-[11px] font-medium border-l-[3px] ${c[t]||c.info} max-w-xs`;e.innerHTML=`<i class="fa-solid ${ic[t]||ic.info} text-xs flex-shrink-0"></i><span>${m}</span>`;b.appendChild(e);requestAnimationFrame(()=>requestAnimationFrame(()=>e.classList.replace('t-in','t-show')));setTimeout(()=>{e.classList.replace('t-show','t-in');setTimeout(()=>e.remove(),250)},3000)}
+
+    /* SIDEBAR */
+    const sb=document.getElementById('sb'),ov=document.getElementById('mobOv'),mob=()=>window.innerWidth<=768;
+    document.getElementById('sbTog').addEventListener('click',()=>{if(mob()){sb.classList.toggle('mopen');ov.classList.toggle('on')}else{sb.classList.toggle('shut');setTimeout(()=>{if(tC)tC.resize();const bC=Chart.getChart(document.getElementById('binDonut'));if(bC)bC.resize();const wC=Chart.getChart(document.getElementById('wasteC'));if(wC)wC.resize()},280)}});
+    ov.addEventListener('click',()=>{sb.classList.remove('mopen');ov.classList.remove('on')});
+    document.querySelectorAll('.sb-item').forEach(n=>{n.addEventListener('click',e=>{e.preventDefault();document.querySelectorAll('.sb-item').forEach(x=>{x.className='sb-item flex items-center gap-3 px-3 py-2.5 text-slate-500 hover:text-slate-200 hover:bg-white/5 rounded-lg text-[13px] font-medium transition-colors'});n.className='sb-item flex items-center gap-3 px-3 py-2.5 bg-emerald-600 text-white rounded-lg text-[13px] font-semibold transition-colors';const l=n.querySelector('.sb-lbl');if(l)toast(l.textContent,'info');if(mob()){sb.classList.remove('mopen');ov.classList.remove('on')}})});
+
+    /* SEARCH */
+    const sI=document.getElementById('sIn'),sD=document.getElementById('sDrop');
+    sI.addEventListener('input',()=>{const q=sI.value.trim().toLowerCase();if(q.length<2){sD.classList.remove('open');return}const m=searchD.filter(x=>x.l.toLowerCase().includes(q)||x.m.toLowerCase().includes(q));sD.innerHTML=m.length?m.slice(0,5).map(x=>`<div class="ddi flex items-center gap-2 px-3 py-2 text-[11px] cursor-pointer hover:bg-slate-50 transition-colors" data-l="${x.l}"><i class="fa-solid ${x.i} text-slate-400 w-3.5 text-center text-[10px]"></i><span class="font-medium text-slate-700">${x.l}</span><span class="ml-auto text-slate-400">${x.m}</span>${x.s?`<span class="text-[8px] font-bold px-1.5 py-0.5 rounded ${x.s==='Critical'?'bg-rose-50 text-rose-600':x.s==='Warning'?'bg-amber-50 text-amber-600':x.s==='Offline'?'bg-slate-100 text-slate-500':'bg-emerald-50 text-emerald-600'}">${x.s}</span>`:''}</div>`).join(''):'<div class="px-3 py-2 text-[11px] text-slate-400 text-center">No results</div>';sD.classList.add('open')});
+    sD.addEventListener('click',e=>{const r=e.target.closest('.ddi');if(r){toast(r.dataset.l,'ok');sI.value='';sD.classList.remove('open')}});
+    document.addEventListener('click',e=>{if(!e.target.closest('#sIn')&&!e.target.closest('#sD'))sD.classList.remove('open')});
+    document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();sI.focus()}if(e.key==='Escape'){document.querySelectorAll('.mo.on').forEach(m=>m.classList.remove('on'));sD.classList.remove('open');document.getElementById('nPanel').classList.remove('open')}});
+
+    /* DARK MODE */
+    document.getElementById('dkTog').addEventListener('click',()=>{document.body.classList.toggle('dk');const i=document.getElementById('dkTog').querySelector('i');i.classList.toggle('fa-moon');i.classList.toggle('fa-sun');setTimeout(()=>map.invalidateSize(),350);toast(document.body.classList.contains('dk')?'Dark mode':'Light mode','info')});
+
+    /* NOTIF */
+    const nP=document.getElementById('nPanel'),nL=document.getElementById('nList');
+    function rNotifs(){nL.innerHTML=alertD.map(a=>`<div class="flex items-start gap-2 px-3 py-2 hover:bg-slate-50 transition-colors cursor-pointer border-b border-slate-50 last:border-0"><div class="w-5 h-5 rounded flex items-center justify-center flex-shrink-0 text-[9px] ${a.type==='critical'?'bg-rose-50 text-rose-500':a.type==='warning'?'bg-amber-50 text-amber-500':'bg-blue-50 text-blue-500'}"><i class="fa-solid ${a.icon}"></i></div><div class="flex-1 min-w-0"><p class="text-[10px] font-semibold text-slate-700 truncate">${a.t}</p><p class="text-[9px] text-slate-400">${a.time} ago</p></div></div>`).join('')}
+    rNotifs();
+    document.getElementById('nBtn').addEventListener('click',e=>{e.stopPropagation();nP.classList.toggle('open')});
+    document.getElementById('nClear').addEventListener('click',()=>{document.getElementById('nBadge').style.display='none';nL.innerHTML='<div class="px-3 py-4 text-[10px] text-slate-400 text-center">All read</div>';toast('Marked all read','ok')});
+    document.addEventListener('click',()=>nP.classList.remove('open'));
+
+    /* CLOCK */
+    function uClk(){document.getElementById('clock').textContent=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}uClk();setInterval(uClk,1000);
+    document.getElementById('dateD').textContent=new Date().toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'});
+
+    /* COUNTERS */
+    document.querySelectorAll('.kc').forEach(el=>{const tgt=parseFloat(el.dataset.t),dec=parseInt(el.dataset.d),dur=1100,st=performance.now();(function tk(n){const p=Math.min((n-st)/dur,1),e=1-Math.pow(1-p,3);el.textContent=(tgt*e).toFixed(dec);if(p<1)requestAnimationFrame(tk)})(st)});
+
+    /* GOAL + PROGRESS */
+    setTimeout(()=>{document.getElementById('goalBar').style.width='78%';document.getElementById('goalPct').textContent='78%'},300);
+    setTimeout(()=>{document.querySelectorAll('[data-w]').forEach(b=>b.style.width=b.dataset.w)},400);
+
+    /* MAP */
+    const map=L.map('map',{center:[19.9975,73.7898],zoom:13,zoomControl:true,layers:[L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png')]});
+    const sC={ok:'#22c55e',warn:'#f59e0b',crit:'#ef4444',off:'#c0c8d4',rc:'#6366f1'};
+
+    mapN.forEach(n=>{const col=sC[n.s],pl=n.s==='crit';const ic=L.divIcon({className:'',html:`<div class="mk s-${n.s} ${pl?'':''}" style="width:${pl?13:11}px;height:${pl?13:11}px;position:relative;"></div>`,iconSize:[pl?13:11,pl?13:11],iconAnchor:[pl?6:5,pl?6:5]});const mk=L.marker(n.c,{icon:ic}).addTo(map);mk.bindPopup(`<div style="font-family:Inter,sans-serif;min-width:140px"><p style="font-size:12px;font-weight:700;margin:0 0 3px;color:#0f172a">${n.id}</p><p style="font-size:10px;color:#64748b;margin:0 0 5px">${n.l}</p><div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:10px;font-weight:700;color:${col}">${n.cp}</span><button onclick="window._dn('${n.id}','${n.s}')" style="font-size:9px;font-weight:700;padding:2px 8px;border:none;border-radius:4px;cursor:pointer;background:${n.s==='crit'?'#ef4444':'#22c55e'};color:white">${n.s==='crit'?'Dispatch':'View'}</button></div></div>`,{closeButton:false,className:''})});
+
+    rcCoords.forEach(rc=>{const ic=L.divIcon({className:'',html:`<div class="mk s-rc" style="width:15px;height:15px;position:relative;border-radius:3px;"></div>`,iconSize:[15,15],iconAnchor:[7,7]});L.marker(rc.c,{icon:ic}).addTo(map).bindPopup(`<div style="font-family:Inter,sans-serif"><p style="font-size:12px;font-weight:700;margin:0 0 2px;color:#0f172a">${rc.id}</p><p style="font-size:10px;color:#64748b;margin:0">${rc.name}</p></div>`,{closeButton:false,className:''})});
+
+    window._dn=(id,s)=>{map.closePopup();if(s==='crit')toast(`Emergency dispatch for ${id}`,'err');else if(s==='off')toast(`Ping sent to ${id}`,'warn');else toast(`Viewing ${id}`,'info')};
+
+    /* BIN DONUT */
+    new Chart(document.getElementById('binDonut').getContext('2d'),{type:'doughnut',data:{labels:['Empty','Medium','Full','Offline'],datasets:[{data:[562,512,121,50],backgroundColor:['#22c55e','#f59e0b','#ef4444','#c0c8d4'],borderWidth:0}]},options:{cutout:'76%',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#0f172a',titleFont:{size:9,family:'Inter'},bodyFont:{size:9,family:'Inter'},padding:6,cornerRadius:4,callbacks:{label:c=>` ${c.parsed} (${((c.parsed/1245)*100).toFixed(0)}%)`}}},animation:{duration:700}}});
+
+    /* ALERTS */
+    const aL=document.getElementById('aList');let aF='all';
+    function rAlerts(){const f=aF==='all'?alertD:alertD.filter(a=>a.type===aF);aL.innerHTML=f.map(a=>`<div class="acr ac flex items-start gap-2.5 p-2.5 rounded-lg border transition-all cursor-pointer ${a.type==='critical'?'ac border-rose-100 bg-rose-50/30':a.type==='warning'?'aw border-amber-100 bg-amber-50/20':'ai border-blue-100 bg-blue-50/20'}" data-aid="${a.id}"><div class="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0 text-[11px] ${a.type==='critical'?'bg-rose-50 text-rose-500':a.type==='warning'?'bg-amber-50 text-amber-500':'bg-blue-50 text-blue-500'}"><i class="fa-solid ${a.icon}"></i></div><div class="flex-1 min-w-0"><div class="flex justify-between items-baseline"><h4 class="text-[11px] font-semibold tm ${a.type==='critical'?'text-rose-900':a.type==='warning'?'text-amber-900':'text-slate-700'} truncate">${a.t}</h4><span class="text-[8px] ${a.type==='critical'?'text-rose-500 font-bold':a.type==='warning'?'text-amber-600 font-bold':'text-slate-400'} ml-2 flex-shrink-0">${a.time}</span></div><p class="text-[10px] ts ${a.type==='critical'?'text-rose-800/70':a.type==='warning'?'text-amber-800/70':'text-slate-500'} mt-0.5 leading-relaxed">${a.d}</p></div><button class="ad w-5 h-5 flex items-center justify-center text-slate-300 hover:text-slate-600 opacity-0 hover:opacity-100 transition-all cursor-pointer flex-shrink-0" title="Dismiss"><i class="fa-solid fa-xmark text-[8px]"></i></button></div>`).join();uBadge()}
+    function uBadge(){const n=alertD.length,b=document.getElementById('nBadge'),d=document.querySelector('.sb-dot');b.textContent=n;b.style.display=n?'':'none';if(d)d.style.display=n?'':'none'}
+    rAlerts();
+    aL.addEventListener('click',e=>{const x=e.target.closest('.ad'),r=e.target.closest('.acr');if(!r)return;if(x){e.stopPropagation();r.classList.add('ar-dis');setTimeout(()=>{const i=alertD.findIndex(a=>a.id===+r.dataset.aid);if(i>-1)alertD.splice(i,1);rAlerts();rNotifs()},250);toast('Dismissed','ok');return}toast(r.querySelector('h4').textContent,'info')});
+    document.getElementById('aClr').addEventListener('click',()=>{if(!alertD.length){toast('None to clear','info');return}aL.querySelectorAll('.acr').forEach((r,i)=>setTimeout(()=>r.classList.add('ar-dis'),i*50));setTimeout(()=>{alertD.length=0;rAlerts();rNotifs();toast('All cleared','ok')},alertD.length*50+250)});
+    document.querySelectorAll('.af').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.af').forEach(x=>{x.classList.remove('bg-slate-100','text-slate-600');x.classList.add('text-slate-400')});b.classList.add('bg-slate-100','text-slate-600');b.classList.remove('text-slate-400');aF=b.dataset.f;rAlerts()}));
+
+    /* RECYCLING CENTERS TABLE */
+    const rcB=document.getElementById('rcBody');
+    function rRc(){rcB.innerHTML=rcData.map(rc=>{const pct=Math.round((rc.used/rc.cap)*100);const stCls=rc.status==='active'?(pct>85?'st-warn':'st-ok'):'st-crit';const stLbl=rc.status==='maintenance'?'Maintenance':pct>85?'Near Capacity':'Operational';return`<tr class="border-b bc border-slate-50 hover:bg-slate-50/50 transition-colors cursor-pointer" data-rc="${rc.id}"><td class="px-4 py-2.5"><div class="flex items-center gap-2"><div class="w-6 h-6 bg-indigo-50 text-indigo-500 rounded flex items-center justify-center text-[9px]"><i class="fa-solid fa-recycle"></i></div><div><p class="font-semibold tm text-slate-800 text-[11px]">${rc.name}</p><p class="text-[9px] tmu text-slate-400">${rc.id}</p></div></div></td><td class="px-3 py-2.5 text-slate-600">${rc.zone}</td><td class="px-3 py-2.5"><div class="flex items-center gap-2"><div class="w-16 pb bg-slate-100 h-1 rounded-full"><div class="h-full rounded-full transition-all duration-700 ${pct>85?'bg-amber-500':'bg-indigo-500'}" style="width:${pct}%"></div></div><span class="text-[10px] tmu text-slate-400">${rc.used}/${rc.cap}T</span></div></td><td class="px-3 py-2.5 font-semibold tm text-slate-800">${rc.processed}</td><td class="px-3 py-2.5"><span class="status-tag ${stCls} text-[9px] font-bold px-1.5 py-0.5 rounded ${stCls==='st-ok'?'bg-emerald-50 text-emerald-700':stCls==='st-warn'?'bg-amber-50 text-amber-700':'bg-rose-50 text-rose-700'}">${stLbl}</span></td><td class="px-4 py-2.5 text-right"><button class="rc-view text-[10px] font-semibold text-indigo-600 hover:underline cursor-pointer" data-id="${rc.id}">View</button></td></tr>`}).join('')}
+    rRc();
+    rcB.addEventListener('click',e=>{const v=e.target.closest('.rc-view');if(v){const rc=rcData.find(r=>r.id===v.dataset.id);if(rc)toast(`Viewing ${rc.name} — ${rc.zone} zone`,'info')}const row=e.target.closest('tr[data-rc]');if(row&&!v){const rc=rcData.find(r=>r.id===row.dataset.rc);if(rc)toast(`${rc.name}: ${rc.used}/${rc.cap} T/day capacity`,'info')}});
+    document.getElementById('addRcBtn').addEventListener('click',()=>document.getElementById('addRcM').classList.add('on'));
+
+    /* TREND CHART */
+    let tC;
+    function mTrend(p){const ctx=document.getElementById('trendC').getContext('2d');if(tC)tC.destroy();const d=chartD[p];tC=new Chart(ctx,{type:'line',data:{labels:d.l,datasets:[{data:d.d,borderColor:'#16a34a',borderWidth:2,pointRadius:0,pointHoverRadius:4,pointHoverBackgroundColor:'#16a34a',pointHoverBorderColor:'#fff',pointHoverBorderWidth:2,tension:.4,fill:true,backgroundColor:c=>{const g=c.chart.ctx.createLinearGradient(0,0,0,140);g.addColorStop(0,'rgba(22,163,74,0.1)');g.addColorStop(1,'rgba(22,163,74,0)');return g}}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#0f172a',titleFont:{size:9,family:'Inter',weight:'600'},bodyFont:{size:9,family:'Inter'},padding:6,cornerRadius:4,caretSize:4}},interaction:{intersect:false,mode:'index'},scales:{x:{grid:{display:false},ticks:{font:{size:9,family:'Inter'},color:'#94a3b8'}},y:{border:{dash:[3,3]},grid:{color:'#f1f5f9'},ticks:{font:{size:9,family:'Inter'},color:'#94a3b8'}}},animation:{duration:500}}})}
+    mTrend('daily');
+    document.querySelectorAll('.ct').forEach(t=>t.addEventListener('click',()=>{document.querySelectorAll('.ct').forEach(x=>{x.classList.remove('ta','bg-white','shadow-sm','text-emerald-700');x.classList.add('ti','text-slate-400')});t.classList.add('ta','bg-white','shadow-sm','text-emerald-700');t.classList.remove('ti','text-slate-400');mTrend(t.dataset.p)}));
+
+    /* WASTE DONUT */
+    new Chart(document.getElementById('wasteC').getContext('2d'),{type:'doughnut',data:{labels:['Organic','Recyclable','Plastics','Hazardous','Other'],datasets:[{data:[48,28,12,5,7],backgroundColor:['#22c55e','#2dd4bf','#f59e0b','#fb7185','#c0c8d4'],borderWidth:2,borderColor:'#fff'}]},options:{cutout:'65%',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{backgroundColor:'#0f172a',titleFont:{size:9,family:'Inter'},bodyFont:{size:9,family:'Inter'},padding:6,cornerRadius:4,callbacks:{label:c=>` ${c.label}: ${c.parsed}%`}}},animation:{duration:600}}});
+
+    /* MODALS */
+    document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.m).classList.add('on')));
+    document.querySelectorAll('.mx').forEach(b=>b.addEventListener('click',()=>b.closest('.mo').classList.remove('on')));
+    document.querySelectorAll('.mo').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
+    /* Add Bin — reads form, pushes to mapN, places marker on map */
+document.getElementById('binSubmit').addEventListener('click',()=>{
+    const m=document.getElementById('provM');
+    const id=m.querySelector('input[type="text"]').value.trim();
+    const loc=m.querySelectorAll('input[type="text"]')[1]?.value.trim();
+    const zone=m.querySelector('select').value;
+    if(!id||!loc){toast('Fill in Bin ID and Location','warn');return}
+    const zoneC={Panchavati:[19.9975,73.7898],'College Road':[20.0055,73.7618],'Satpur Industrial':[19.9870,73.8100],Ambad:[19.9750,73.8000],'Gangapur Road':[20.0150,73.8200],CIDCO:[19.9920,73.8350],Deolali:[20.0250,73.7400],'Nashik Road':[19.9600,73.8150],Pathardi:[19.9680,73.7450],Canadawadi:[19.9780,73.7550]};
+    const base=zoneC[zone]||[19.9975,73.7898];
+    const c=[base[0]+(Math.random()-.5)*.018,base[1]+(Math.random()-.5)*.018];
+    mapN.push({c,s:'ok',id,l:loc,cp:'0%'});
+    const col=sC.ok;
+    const ic=L.divIcon({className:'',html:'<div class="mk s-ok" style="width:11px;height:11px;position:relative;"></div>',iconSize:[11,11],iconAnchor:[5,5]});
+    L.marker(c,{icon:ic}).addTo(map).bindPopup('<div style="font-family:Inter,sans-serif;min-width:140px"><p style="font-size:12px;font-weight:700;margin:0 0 3px;color:#0f172a">'+id+'</p><p style="font-size:10px;color:#64748b;margin:0 0 5px">'+loc+', Nashik</p><span style="font-size:10px;font-weight:700;color:'+col+'">0% — New Node</span></div>',{closeButton:false,className:''});
+    map.panTo(c);
+    m.classList.remove('on');
+    m.querySelectorAll('input').forEach(i=>i.value='');
+    toast('Bin '+id+' deployed at '+loc,'ok');
+});
+
+/* Add Recycling Center — reads form, pushes to rcData, re-renders table */
+document.getElementById('rcSubmit').addEventListener('click',()=>{
+    const m=document.getElementById('addRcM');
+    const name=m.querySelector('input[type="text"]').value.trim();
+    const zone=m.querySelector('select').value;
+    const cap=parseInt(m.querySelector('input[type="number"]').value)||50;
+    if(!name){toast('Enter center name','warn');return}
+    const newId='RC-'+String(rcData.length+1).padStart(2,'0');
+    rcData.push({id:newId,name,zone,cap,used:0,processed:'0 T',status:'active'});
+    rRc();
+    m.classList.remove('on');
+    m.querySelectorAll('input').forEach(i=>i.value='');
+    toast(name+' added to '+zone,'ok');
+});
+
+/* Generic handler for remaining modals (Route, Audit, Broadcast, OTA) */
+document.querySelectorAll('.ms').forEach(b=>b.addEventListener('click',()=>{const m=b.closest('.mo'),t=m.querySelector('h3').textContent;m.classList.remove('on');toast(t+' completed','ok')}));
+
+    /* SECTOR DETAIL */
+    document.getElementById('secBtn').addEventListener('click',()=>{document.getElementById('secTitle').textContent='Sector Performance Details';document.getElementById('secBody').innerHTML=Object.entries(sectors).map(([n,s])=>`<div class="flex items-center justify-between py-3 border-b bc border-slate-100 last:border-0"><div class="flex items-center gap-2.5"><div class="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-bold text-[11px] tm text-slate-800">${s.sc}%</div><div><p class="text-[12px] font-semibold tm text-slate-800">${n}</p><p class="text-[10px] tmu text-slate-400">${s.bins} bins</p></div></div><div class="text-right"><p class="text-[12px] font-semibold tm text-slate-800">${s.col}</p><p class="text-[10px] tmu text-slate-400">Recycling: ${s.rate}</p></div></div>`).join('');document.getElementById('secM').classList.add('on')});
+
+    /* EXPORT */
+    document.getElementById('expBtn').addEventListener('click',()=>{const csv='Metric,Value\nWaste Collected,128.6 T\nActive Bins,1245\nCollections,78\nRecycling Rate,62.4%\nCenters Active,6\nFleet Vehicles,24';const b=new Blob([csv],{type:'text/csv'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download='smartwaste_export.csv';a.click();URL.revokeObjectURL(u);toast('Exported CSV','ok')});
+
+    /* REFRESH */
+    document.getElementById('refBtn').addEventListener('click',()=>{toast('Data refreshed','ok');document.querySelectorAll('.kc').forEach(el=>{const tgt=parseFloat(el.dataset.t),dec=parseInt(el.dataset.d),dur=600,st=performance.now();(function tk(n){const p=Math.min((n-st)/dur,1),e=1-Math.pow(1-p,3);el.textContent=(tgt*e).toFixed(dec);if(p<1)requestAnimationFrame(tk)})(st)})});
+
+    document.getElementById('nodeDir').addEventListener('click',()=>toast('Loading node directory (1,245)','info'));
+
+    /* LIVE ALERTS */
+    const liveA=[{type:'info',icon:'fa-robot',t:'AI Route Suggestion',d:'Merge Panchavati R-05 + CIDCO R-08 saves 8 km.'},{type:'warning',icon:'fa-temperature-high',t:'Temp Threshold',d:'Satpur Industrial zone at 39°C.'},{type:'critical',icon:'fa-battery-quarter',t:'Low Battery',d:'WB-018 Gangapur Road at 8%.'},{type:'info',icon:'fa-circle-check',t:'R-01 Completed',d:'Panchavati loop — 18 nodes collected.'}];
+    let lI=0;
+    setInterval(()=>{if(lI>=liveA.length)return;const a={...liveA[lI],id:Date.now(),time:'Now'};alertD.unshift(a);rAlerts();rNotifs();toast(a.t,a.type==='critical'?'err':a.type==='warning'?'warn':'info');lI++},18000);
+});
+</script>
+</body>
+</html>

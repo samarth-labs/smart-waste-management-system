@@ -1,0 +1,8 @@
+.env
+.smartwaste_secret
+smartwaste.db
+__pycache__/
+*.pyc
+*.pyo
+.vscode/
+.idea/
