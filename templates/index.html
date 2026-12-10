@@ -11,12 +11,17 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        body{font-family:'Inter',system-ui,sans-serif;background:#f1f5f9}
-        .csb::-webkit-scrollbar{width:4px;height:4px}
+        body{font-family:'Inter',system-ui,sans-serif;background:#f4f7fb;background-image:radial-gradient(at 100% 0%,rgba(37,99,235,.045) 0px,transparent 48%),radial-gradient(at 0% 100%,rgba(99,102,241,.04) 0px,transparent 48%);color:#0f172a}
+        .sw-card{box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 14px -2px rgba(15,23,42,.03)}
+        .csb::-webkit-scrollbar{width:5px;height:5px}
         .csb::-webkit-scrollbar-track{background:transparent}
-        .csb::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:99px}
+        .csb::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
         .leaflet-control-attribution{display:none!important}
-        .leaflet-bar{border:none!important;box-shadow:0 1px 4px rgba(0,0,0,.08)!important}
+        .leaflet-bar{border:none!important;box-shadow:0 2px 8px rgba(15,23,42,.1)!important;border-radius:8px!important;overflow:hidden}
+        .leaflet-container{isolation:isolate;z-index:1!important}
+        .leaflet-top,.leaflet-bottom{z-index:400!important}
+        .login-grid{background-image:radial-gradient(rgba(148,163,184,.16) 1px,transparent 1px);background-size:26px 26px}
+        .login-bg{background:radial-gradient(circle at 18% 20%,rgba(37,99,235,.28),transparent 42%),radial-gradient(circle at 82% 80%,rgba(79,70,229,.26),transparent 45%),linear-gradient(135deg,#050914 0%,#0b1326 52%,#090e1c 100%)}
 
         .sidebar-w{width:240px;min-width:240px;transition:width .25s ease,min-width .25s ease}
         .sidebar-w.shut{width:62px;min-width:62px}
@@ -45,7 +50,7 @@
         .view-pane.active{display:block}
         .tbl th{background:#f8fafc}
 
-        body.dk{background:#0c1222;color:#e2e8f0}
+        body.dk{background:#090e1a;background-image:none;color:#e2e8f0}
         body.dk .hd{background:#1a2332;border-color:#2a3548}
         body.dk .cd{background:#1a2332;border-color:#2a3548}
         body.dk .tm{color:#f1f5f9!important}
@@ -104,116 +109,208 @@
 <body class="text-slate-800 antialiased flex h-screen overflow-hidden">
 
 <!-- LOGIN OVERLAY -->
-<div id="loginScreen" class="fixed inset-0 z-[1000] bg-gradient-to-br from-slate-950 via-slate-900 to-blue-950 flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-800/30">
-        <div class="bg-[#0f172a] px-6 py-6 text-white flex items-center gap-3.5 border-b border-slate-800">
-            <div class="w-11 h-11 bg-blue-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg">
-                <i class="fa-solid fa-recycle text-lg text-white"></i>
+<div id="loginScreen" class="fixed inset-0 z-[1000] login-bg flex items-center justify-center p-4 overflow-y-auto">
+    <div class="fixed inset-0 login-grid pointer-events-none"></div>
+    <div class="relative w-full max-w-[880px] bg-white rounded-3xl shadow-[0_25px_70px_-15px_rgba(0,0,0,0.65)] overflow-hidden ring-1 ring-white/15 flex flex-col md:flex-row my-auto">
+        <!-- Left Civic Showcase Panel -->
+        <div class="hidden md:flex md:w-[44%] bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-8 text-white flex-col justify-between relative overflow-hidden border-r border-slate-800/80">
+            <div class="absolute -top-24 -left-24 w-60 h-60 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -right-24 w-60 h-60 bg-indigo-600/20 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="relative z-10">
+                <div class="flex items-center gap-3 mb-7">
+                    <div class="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/30">
+                        <i class="fa-solid fa-recycle text-base text-white"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-extrabold text-base tracking-tight">SmartWaste</span>
+                            <span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/25">NMC</span>
+                        </div>
+                        <p class="text-[10.5px] text-slate-400 font-medium">Nashik Municipal Corporation</p>
+                    </div>
+                </div>
+                <h1 class="text-2xl font-extrabold tracking-tight leading-snug text-white">
+                    Smart Municipal Waste &amp; Fleet Command
+                </h1>
+                <p class="text-[12.5px] text-slate-400 mt-2.5 leading-relaxed">
+                    Unified city operations for waste bins, collection routes, recycling centers, processing plants, and citizen grievances.
+                </p>
+
+                <div class="mt-7 space-y-3">
+                    <div class="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+                        <div class="w-8 h-8 rounded-lg bg-blue-500/15 text-sky-300 flex items-center justify-center flex-shrink-0 text-xs"><i class="fa-solid fa-map-location-dot"></i></div>
+                        <div><p class="text-[12px] font-bold text-slate-100">Nashik Geo-Map &amp; Routes</p><p class="text-[10.5px] text-slate-400">OpenStreetMap, Satellite view &amp; live route polylines</p></div>
+                    </div>
+                    <div class="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+                        <div class="w-8 h-8 rounded-lg bg-indigo-500/15 text-indigo-300 flex items-center justify-center flex-shrink-0 text-xs"><i class="fa-solid fa-shield-halved"></i></div>
+                        <div><p class="text-[12px] font-bold text-slate-100">Automated Alert Engine</p><p class="text-[10.5px] text-slate-400">Threshold capacity alerts &amp; overdue pickup tracking</p></div>
+                    </div>
+                    <div class="flex items-start gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/[0.08]">
+                        <div class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-300 flex items-center justify-center flex-shrink-0 text-xs"><i class="fa-solid fa-bullhorn"></i></div>
+                        <div><p class="text-[12px] font-bold text-slate-100">Citizen Grievance Desk</p><p class="text-[10.5px] text-slate-400">Public ticket submission &amp; resolution workflow</p></div>
+                    </div>
+                </div>
             </div>
-            <div>
-                <h1 class="font-bold text-lg tracking-tight leading-tight">SmartWaste Operations</h1>
-                <p class="text-[11px] text-sky-300 font-medium tracking-wide">Nashik Municipal Corporation — Command Portal</p>
+
+            <div class="relative z-10 pt-6 mt-6 border-t border-white/10 flex items-center justify-between text-[10.5px] text-slate-400">
+                <span><i class="fa-solid fa-lock text-sky-400 mr-1.5"></i>PBKDF2-SHA256 Secured</span>
+                <span>Nashik • 2026</span>
             </div>
         </div>
-        <form id="loginForm" class="p-6 space-y-4">
-            <div id="loginErr" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-[12px] font-medium px-3.5 py-2.5 rounded-lg flex items-center gap-2">
-                <i class="fa-solid fa-circle-exclamation"></i><span id="loginErrTxt">Invalid credentials</span>
-            </div>
-            <div>
-                <label for="loginUser" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Username</label>
-                <div class="relative">
-                    <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                    <input id="loginUser" type="text" required autocomplete="username" placeholder="Enter username"
-                        class="w-full h-10 pl-9 pr-3 border border-slate-200 rounded-lg text-[13px] text-slate-800 outline-none focus:border-blue-500 transition-colors">
+
+        <!-- Right Auth / Public Portal Panel -->
+        <div class="flex-1 bg-white p-6 sm:p-9 flex flex-col justify-center">
+            <!-- Mobile Header -->
+            <div class="flex md:hidden items-center gap-3 mb-5 pb-4 border-b border-slate-100">
+                <div class="w-9 h-9 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-xl flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-recycle text-sm"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-base text-slate-900 leading-tight">SmartWaste NMC</h1>
+                    <p class="text-[10.5px] text-slate-500">Nashik Operations Portal</p>
                 </div>
             </div>
-            <div>
-                <label for="loginPass" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5">Password</label>
-                <div class="relative">
-                    <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
-                    <input id="loginPass" type="password" required autocomplete="current-password" placeholder="Enter password"
-                        class="w-full h-10 pl-9 pr-3 border border-slate-200 rounded-lg text-[13px] text-slate-800 outline-none focus:border-blue-500 transition-colors">
-                </div>
-            </div>
-            <button id="loginBtn" type="submit"
-                class="w-full h-10 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[13px] rounded-lg transition-colors cursor-pointer flex items-center justify-center gap-2">
-                <span>Sign In to Dashboard</span>
-                <i class="fa-solid fa-arrow-right text-xs"></i>
-            </button>
-            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                <span class="text-[10.5px] text-slate-400">Are you a Nashik citizen?</span>
-                <button type="button" id="openPublicPortalBtn" class="text-[11px] font-bold text-blue-600 hover:underline cursor-pointer flex items-center gap-1">
-                    <i class="fa-solid fa-bullhorn text-[10px]"></i>Report a Waste Issue
+
+            <!-- Mode Switcher Pills -->
+            <div class="bg-slate-100 p-1 rounded-xl grid grid-cols-2 gap-1 mb-6">
+                <button type="button" id="tabStaffLogin" class="py-2 px-3 rounded-lg text-[12px] font-bold bg-white text-slate-900 shadow-sm cursor-pointer transition-all flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-shield-halved text-blue-600 text-[11px]"></i>Staff Login
+                </button>
+                <button type="button" id="tabCitizenLogin" class="py-2 px-3 rounded-lg text-[12px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer transition-all flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-user-check text-[11px]"></i>Citizen Login
                 </button>
             </div>
-        </form>
-        <form id="publicPortalForm" class="hidden p-6 space-y-3">
-            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+
+            <!-- Staff Login Form -->
+            <form id="loginForm" class="space-y-4">
                 <div>
-                    <h2 class="text-[13px] font-bold text-slate-800">Citizen Waste Issue Portal</h2>
-                    <p class="text-[10.5px] text-slate-500">Submit directly to NMC Operations Desk</p>
+                    <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Operations Staff Sign In</h2>
+                    <p class="text-[12px] text-slate-500 mt-0.5">Sign in with your municipal staff account to manage city waste operations.</p>
                 </div>
-                <button type="button" id="backToLoginBtn" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"><i class="fa-solid fa-arrow-left mr-1"></i>Back to Login</button>
-            </div>
-            <div id="pubSuccess" class="hidden bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11.5px] font-medium px-3 py-2.5 rounded-lg"></div>
-            <div id="pubErr" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-[11.5px] font-medium px-3 py-2 rounded-lg"></div>
-            <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                    <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Your Name *</label>
-                    <input name="citizen_name" required placeholder="Full name" class="w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:border-blue-500">
+                <div id="loginErr" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-[12px] font-medium px-3.5 py-2.5 rounded-xl flex items-center gap-2">
+                    <i class="fa-solid fa-circle-exclamation"></i><span id="loginErrTxt">Invalid credentials</span>
                 </div>
                 <div>
-                    <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Phone *</label>
-                    <input name="citizen_phone" required placeholder="+91-98..." class="w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:border-blue-500">
-                </div>
-            </div>
-            <div class="grid grid-cols-2 gap-2.5">
-                <div>
-                    <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Nashik Zone *</label>
-                    <select name="zone" class="w-full h-9 px-2.5 border border-slate-200 rounded-lg text-[12px] text-slate-800 bg-white outline-none focus:border-blue-500">
-                        <option>Panchavati</option><option>Satpur Industrial</option><option>CIDCO</option><option>Ambad</option><option>Nashik Road</option><option>Gangapur Road</option><option>College Road</option><option>Deolali</option><option>Pathardi</option><option>Mumbai Naka</option>
-                    </select>
+                    <label for="loginUser" class="text-[10.5px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Staff Username</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input id="loginUser" type="text" required autocomplete="username" placeholder="e.g. admin"
+                            class="w-full h-11 pl-10 pr-3.5 bg-slate-50/70 border border-slate-200 rounded-xl text-[13px] text-slate-800 outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 transition-all">
+                    </div>
                 </div>
                 <div>
-                    <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Category *</label>
-                    <select name="category" class="w-full h-9 px-2.5 border border-slate-200 rounded-lg text-[12px] text-slate-800 bg-white outline-none focus:border-blue-500">
-                        <option>Overflowing Bin</option><option>Missed Collection</option><option>Illegal Dumping</option><option>Damaged Bin</option><option>Odor / Hygiene</option><option>Other</option>
-                    </select>
+                    <label for="loginPass" class="text-[10.5px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Password</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input id="loginPass" type="password" required autocomplete="current-password" placeholder="Enter your password"
+                            class="w-full h-11 pl-10 pr-10 bg-slate-50/70 border border-slate-200 rounded-xl text-[13px] text-slate-800 outline-none focus:bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-500/20 transition-all">
+                        <button type="button" id="toggleLoginPass" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1" aria-label="Show password">
+                            <i class="fa-regular fa-eye text-xs"></i>
+                        </button>
+                    </div>
                 </div>
-            </div>
-            <div class="grid grid-cols-3 gap-2.5">
-                <div class="col-span-2">
-                    <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Location / Landmark *</label>
-                    <input name="location" required placeholder="Street or chowk" class="w-full h-9 px-3 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:border-blue-500">
+                <button id="loginBtn" type="submit"
+                    class="w-full h-11 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-[13px] rounded-xl transition-all shadow-lg shadow-blue-600/25 cursor-pointer flex items-center justify-center gap-2 mt-2">
+                    <span>Sign In to Command Center</span>
+                    <i class="fa-solid fa-arrow-right text-xs"></i>
+                </button>
+                <p class="text-[11px] text-slate-400 text-center pt-2">Authorized NMC Admins, Operators &amp; Auditors</p>
+            </form>
+
+            <!-- Citizen Login Form -->
+            <form id="citizenLoginForm" class="hidden space-y-4">
+                <div>
+                    <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Citizen Portal Sign In</h2>
+                    <p class="text-[12px] text-slate-500 mt-0.5">Sign in to report waste issues, track your tickets, and view Nashik drop-off bins.</p>
+                </div>
+                <div id="citLoginErr" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-[12px] font-medium px-3.5 py-2.5 rounded-xl flex items-center gap-2">
+                    <i class="fa-solid fa-circle-exclamation"></i><span id="citLoginErrTxt">Invalid credentials</span>
                 </div>
                 <div>
-                    <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Priority</label>
-                    <select name="priority" class="w-full h-9 px-2 border border-slate-200 rounded-lg text-[12px] text-slate-800 bg-white outline-none focus:border-blue-500">
-                        <option>Low</option><option selected>Medium</option><option>High</option><option>Urgent</option>
-                    </select>
+                    <label for="citUser" class="text-[10.5px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Citizen Username</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input id="citUser" type="text" required autocomplete="username" placeholder="e.g. citizen"
+                            class="w-full h-11 pl-10 pr-3.5 bg-slate-50/70 border border-slate-200 rounded-xl text-[13px] text-slate-800 outline-none focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all">
+                    </div>
                 </div>
-            </div>
-            <div>
-                <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Description *</label>
-                <textarea name="description" rows="2" required placeholder="Describe the waste issue..." class="w-full px-3 py-2 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:border-blue-500 resize-none"></textarea>
-            </div>
-            <button id="pubSubmitBtn" type="submit" class="w-full h-9 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[12.5px] rounded-lg cursor-pointer">Submit Complaint</button>
-        </form>
+                <div>
+                    <label for="citPass" class="text-[10.5px] font-bold text-slate-600 uppercase tracking-wider block mb-1.5">Password</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input id="citPass" type="password" required autocomplete="current-password" placeholder="Enter your password"
+                            class="w-full h-11 pl-10 pr-10 bg-slate-50/70 border border-slate-200 rounded-xl text-[13px] text-slate-800 outline-none focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 transition-all">
+                        <button type="button" id="toggleCitPass" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-1" aria-label="Show password">
+                            <i class="fa-regular fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+                <button id="citLoginBtn" type="submit"
+                    class="w-full h-11 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-[13px] rounded-xl transition-all shadow-lg shadow-emerald-600/25 cursor-pointer flex items-center justify-center gap-2">
+                    <span>Sign In to Citizen Portal</span>
+                    <i class="fa-solid fa-arrow-right text-xs"></i>
+                </button>
+                <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                    <span class="text-slate-400">New citizen in Nashik?</span>
+                    <button type="button" id="openCitRegBtn" class="font-bold text-emerald-600 hover:underline cursor-pointer">Create Citizen Account</button>
+                </div>
+            </form>
+
+            <!-- Citizen Sign Up Form -->
+            <form id="citizenRegForm" class="hidden space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-extrabold text-slate-900 tracking-tight">Create Citizen Account</h2>
+                        <p class="text-[11px] text-slate-500">Register for Nashik Citizen Waste Portal</p>
+                    </div>
+                    <button type="button" id="backToCitLoginBtn" class="text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"><i class="fa-solid fa-arrow-left mr-1"></i>Back</button>
+                </div>
+                <div id="citRegErr" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-[11.5px] font-medium px-3 py-2 rounded-xl"></div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Full Name *</label>
+                        <input name="full_name" required placeholder="e.g. Priya Patil" class="w-full h-9 px-3 bg-slate-50/70 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:bg-white focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Username *</label>
+                        <input name="username" required placeholder="e.g. priya_nashik" class="w-full h-9 px-3 bg-slate-50/70 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:bg-white focus:border-emerald-600">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Email *</label>
+                        <input name="email" type="email" required placeholder="you@example.com" class="w-full h-9 px-3 bg-slate-50/70 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:bg-white focus:border-emerald-600">
+                    </div>
+                    <div>
+                        <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Ward / Zone *</label>
+                        <select name="zone" class="w-full h-9 px-2.5 bg-slate-50/70 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:bg-white focus:border-emerald-600">
+                            <option>Panchavati</option><option>Satpur Industrial</option><option>CIDCO</option><option>Ambad</option><option>Nashik Road</option><option>Gangapur Road</option><option>College Road</option><option>Deolali</option><option>Pathardi</option><option>Mumbai Naka</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="text-[10px] font-bold text-slate-500 uppercase block mb-1">Password (min 6 characters) *</label>
+                    <input name="password" type="password" minlength="6" required placeholder="Create a password" class="w-full h-9 px-3 bg-slate-50/70 border border-slate-200 rounded-lg text-[12px] text-slate-800 outline-none focus:bg-white focus:border-emerald-600">
+                </div>
+                <button id="citRegBtn" type="submit" class="w-full h-10 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-[12.5px] rounded-xl shadow-md shadow-emerald-600/20 cursor-pointer">Register &amp; Enter Portal</button>
+            </form>
+        </div>
     </div>
 </div>
 
 <div class="mob-ov" id="mobOv"></div>
 
 <!-- SIDEBAR -->
-<aside class="sidebar-w bg-[#0f172a] text-white flex flex-col justify-between h-full flex-shrink-0 z-30" id="sb">
+<aside class="sidebar-w bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 text-white flex flex-col justify-between h-full flex-shrink-0 z-30 border-r border-slate-800/70" id="sb">
     <div class="min-h-0 flex flex-col flex-1">
-        <div class="sb-head flex items-center gap-3 px-5 py-4 border-b border-slate-800 flex-shrink-0">
-            <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0"><i class="fa-solid fa-recycle text-sm text-white"></i></div>
-            <div class="sb-head-txt"><h1 class="font-bold text-[15px] leading-tight tracking-tight">SmartWaste</h1><p class="text-[9px] text-sky-400 font-medium tracking-widest uppercase">Nashik NMC</p></div>
+        <div class="sb-head flex items-center gap-3 px-5 py-4 border-b border-slate-800/80 flex-shrink-0">
+            <div class="w-9 h-9 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-md shadow-blue-600/25"><i class="fa-solid fa-recycle text-sm text-white"></i></div>
+            <div class="sb-head-txt"><h1 class="font-extrabold text-[15px] leading-tight tracking-tight">SmartWaste</h1><p class="text-[9px] text-sky-400 font-semibold tracking-widest uppercase">Nashik NMC</p></div>
         </div>
         <nav class="px-3 py-3 space-y-0.5 overflow-y-auto csb flex-1" id="sbNav">
-            <div class="sb-sec text-[9px] text-slate-500 font-semibold uppercase tracking-widest px-3 pt-1 pb-1">Main</div>
-            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2 bg-blue-600 text-white rounded-lg text-[12.5px] font-semibold transition-colors" data-p="dashboard"><i class="fa-solid fa-chart-pie w-4 text-center text-xs"></i><span class="sb-lbl">Dashboard</span></a>
+            <div class="sb-sec text-[9px] text-slate-500 font-bold uppercase tracking-widest px-3 pt-1 pb-1">Main</div>
+            <a href="#" class="sb-item hidden flex items-center gap-3 px-3 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-lg text-[12.5px] font-semibold shadow-sm transition-all" data-p="citizen"><i class="fa-solid fa-house-user w-4 text-center text-xs"></i><span class="sb-lbl">Citizen Portal</span></a>
+            <a href="#" class="sb-item flex items-center gap-3 px-3 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-[12.5px] font-semibold shadow-sm shadow-blue-600/20 transition-all" data-p="dashboard"><i class="fa-solid fa-chart-pie w-4 text-center text-xs"></i><span class="sb-lbl">Dashboard</span></a>
             <a href="#" class="sb-item flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-slate-100 hover:bg-white/5 rounded-lg text-[12.5px] font-medium transition-colors" data-p="bins"><i class="fa-solid fa-dumpster w-4 text-center text-xs"></i><span class="sb-lbl">Waste Bins</span></a>
             <a href="#" class="sb-item flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-slate-100 hover:bg-white/5 rounded-lg text-[12.5px] font-medium transition-colors" data-p="collections"><i class="fa-solid fa-truck-ramp-box w-4 text-center text-xs"></i><span class="sb-lbl">Collections</span></a>
             <a href="#" class="sb-item flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-slate-100 hover:bg-white/5 rounded-lg text-[12.5px] font-medium transition-colors" data-p="routes"><i class="fa-solid fa-route w-4 text-center text-xs"></i><span class="sb-lbl">Routes</span></a>
@@ -232,11 +329,11 @@
         </nav>
     </div>
     <div class="p-3 flex-shrink-0">
-        <div class="sb-goal sg bg-slate-800/70 border border-slate-700/60 p-3 rounded-xl">
+        <div class="sb-goal sg bg-slate-800/60 border border-slate-700/60 p-3.5 rounded-xl">
             <div class="flex items-center gap-1.5 mb-1"><i class="fa-solid fa-leaf text-sky-400 text-[10px]"></i><span class="text-[9px] uppercase font-bold tracking-wider text-sky-400">2026 Target</span></div>
-            <p class="text-[11px] font-semibold text-slate-300 leading-snug">Waste Diversion Goal</p>
-            <div class="w-full bg-slate-700 h-1 rounded-full mt-2 overflow-hidden"><div class="bg-sky-400 h-full rounded-full transition-all duration-700" id="goalBar" style="width:0%"></div></div>
-            <p class="text-[9px] text-sky-400 font-semibold mt-1" id="goalPct">0%</p>
+            <p class="text-[11px] font-semibold text-slate-200 leading-snug">Waste Diversion Goal</p>
+            <div class="w-full bg-slate-700/80 h-1.5 rounded-full mt-2 overflow-hidden"><div class="bg-gradient-to-r from-sky-400 to-blue-500 h-full rounded-full transition-all duration-700" id="goalBar" style="width:0%"></div></div>
+            <p class="text-[9.5px] text-sky-300 font-semibold mt-1.5 tabular-nums" id="goalPct">0%</p>
         </div>
     </div>
 </aside>
@@ -244,16 +341,20 @@
 <!-- MAIN SHELL -->
 <div class="flex-1 flex flex-col h-full overflow-hidden min-w-0">
     <!-- TOP BAR -->
-    <header class="hd h-14 bg-white border-b border-slate-200/80 px-4 lg:px-6 flex items-center justify-between flex-shrink-0 z-20 gap-3">
+    <header class="hd h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 lg:px-6 flex items-center justify-between flex-shrink-0 z-20 gap-3">
         <div class="flex items-center gap-2.5">
-            <button id="sbTog" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" aria-label="Toggle sidebar"><i class="fa-solid fa-bars text-xs"></i></button>
+            <button id="sbTog" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer" aria-label="Toggle sidebar"><i class="fa-solid fa-bars text-xs"></i></button>
             <div class="relative w-52 sm:w-64 lg:w-80">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[11px]"></i>
-                <input type="text" id="sIn" placeholder="Search bins, routes, centers... Ctrl+K" class="ib w-full bg-slate-50 border border-slate-200 rounded-lg pl-9 pr-3 py-[7px] text-[12.5px] focus:outline-none focus:border-blue-500 transition-colors text-slate-700">
-                <div id="sDrop" class="dp ddp absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-lg shadow-lg overflow-hidden z-50"></div>
+                <input type="text" id="sIn" placeholder="Search bins, routes, centers..." class="ib w-full bg-slate-50/90 border border-slate-200 rounded-lg pl-9 pr-14 py-[7px] text-[12.5px] focus:outline-none focus:border-blue-500 transition-colors text-slate-700">
+                <kbd class="hidden sm:inline-block absolute right-2.5 top-1/2 -translate-y-1/2 text-[9px] font-bold text-slate-400 bg-white border border-slate-200 rounded px-1.5 py-0.5 pointer-events-none">Ctrl+K</kbd>
+                <div id="sDrop" class="dp ddp absolute top-full left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden z-50"></div>
             </div>
         </div>
         <div class="flex items-center gap-2">
+            <span class="hidden xl:inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-full mr-1">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>System Online
+            </span>
             <span id="clock" class="text-[11px] font-semibold text-slate-400 hidden md:block tabular-nums tracking-tight mr-1"></span>
             <button id="dkTog" class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer" title="Toggle theme"><i class="fa-solid fa-moon text-xs"></i></button>
             <div class="relative">
@@ -293,93 +394,102 @@
     <main class="flex-1 overflow-y-auto p-4 lg:p-6 csb" id="mainScroll">
       <div class="max-w-[1440px] mx-auto">
 
-        <!-- 1. OVERVIEW DASHBOARD -->
+        <!-- 1. OVERVIEW DASHBOARD (Clean Light Executive Command Center) -->
         <section id="view-dashboard" class="view-pane active space-y-5">
-            <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 pb-1">
+            <!-- Executive Command Header -->
+            <div class="cd sw-card bg-white rounded-2xl p-5 border border-slate-200/80 flex flex-col xl:flex-row xl:items-center justify-between gap-4 relative overflow-hidden">
+                <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500"></div>
                 <div>
-                    <h2 class="text-xl font-extrabold tm text-slate-900 tracking-tight">Nashik SmartWaste Operations</h2>
-                    <p class="text-[12px] ts text-slate-500 mt-0.5"><span id="dashMunicipality">Nashik Municipal Corporation</span> • Command Center • <span id="dateD"></span></p>
+                    <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                        <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70">
+                            <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>Nashik Smart City
+                        </span>
+                        <span class="text-[11px] tmu text-slate-400 font-medium" id="dateD"></span>
+                    </div>
+                    <h2 class="text-xl sm:text-[22px] font-extrabold tracking-tight tm text-slate-900">SmartWaste Operations Command</h2>
+                    <p class="text-[12px] ts text-slate-500 mt-0.5"><span id="dashMunicipality" class="font-semibold text-slate-700 tm">Nashik Municipal Corporation</span> &bull; Live telemetry across all city zones</p>
                 </div>
-                <div class="flex items-center gap-2">
-                    <button id="expBtn" class="h-8.5 px-3.5 cd bg-white border border-slate-200/90 rounded-lg flex items-center gap-1.5 text-[11.5px] font-semibold tm text-slate-700 cursor-pointer hover:bg-slate-50 shadow-2xs transition-colors"><i class="fa-solid fa-download text-[10px] text-slate-400"></i>Export CSV</button>
-                    <button id="refBtn" class="h-8.5 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-1.5 text-[11.5px] font-semibold cursor-pointer shadow-2xs transition-colors"><i class="fa-solid fa-rotate-right text-[10px]"></i>Refresh</button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button id="qaAddBin" class="ac h-9 px-3 bg-slate-50 hover:bg-blue-50 border border-slate-200/90 hover:border-blue-200 tm text-slate-700 rounded-xl flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer transition-all"><i class="fa-solid fa-plus text-blue-600 text-[10px]"></i>Add Bin</button>
+                    <button id="qaLogCol" class="ac h-9 px-3 bg-slate-50 hover:bg-emerald-50 border border-slate-200/90 hover:border-emerald-200 tm text-slate-700 rounded-xl flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer transition-all"><i class="fa-solid fa-truck-ramp-box text-emerald-600 text-[10px]"></i>Log Pickup</button>
+                    <button id="qaAddRoute" class="ac h-9 px-3 bg-slate-50 hover:bg-indigo-50 border border-slate-200/90 hover:border-indigo-200 tm text-slate-700 rounded-xl flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer transition-all"><i class="fa-solid fa-route text-indigo-600 text-[10px]"></i>Route</button>
+                    <button id="qaBroadcast" class="ac h-9 px-3 bg-slate-50 hover:bg-amber-50 border border-slate-200/90 hover:border-amber-200 tm text-slate-700 rounded-xl flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer transition-all"><i class="fa-solid fa-bullhorn text-amber-600 text-[10px]"></i>Broadcast</button>
+                    <button id="qaEvalAlerts" class="ac h-9 px-3 bg-slate-50 hover:bg-violet-50 border border-slate-200/90 hover:border-violet-200 tm text-slate-700 rounded-xl flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer transition-all"><i class="fa-solid fa-shield-halved text-violet-600 text-[10px]"></i>Check Rules</button>
+                    <div class="w-px h-6 bg-slate-200 bc mx-0.5 hidden sm:block"></div>
+                    <button id="expBtn" class="ac h-9 px-3 bg-white hover:bg-slate-50 border border-slate-200 tm text-slate-700 rounded-xl flex items-center gap-1.5 text-[11px] font-semibold cursor-pointer transition-all"><i class="fa-solid fa-download text-slate-400 text-[10px]"></i>CSV</button>
+                    <button id="refBtn" class="h-9 px-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl flex items-center gap-1.5 text-[11px] font-bold shadow-sm shadow-blue-600/25 cursor-pointer transition-all"><i class="fa-solid fa-rotate-right text-[10px]"></i>Sync</button>
                 </div>
             </div>
 
             <!-- KPIs -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div class="cd bg-white p-4 rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md transition-all">
+                <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500"></div>
                     <div class="flex justify-between items-start">
                         <div>
                             <p class="text-[10px] font-bold tmu text-slate-400 uppercase tracking-wider">Waste Collected</p>
-                            <p class="text-2xl font-extrabold tm text-slate-900 mt-1 tracking-tight leading-none tabular-nums"><span id="kpiWasteTons">0</span> <span class="text-[11px] font-semibold tmu text-slate-400">Tons</span></p>
+                            <p class="text-[26px] font-extrabold tm text-slate-900 mt-1.5 tracking-tight leading-none tabular-nums"><span id="kpiWasteTons">0</span> <span class="text-[11px] font-semibold tmu text-slate-400">Tons</span></p>
                         </div>
-                        <div class="w-9 h-9 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-weight-hanging"></i></div>
+                        <div class="w-10 h-10 bg-blue-50 text-blue-600 ring-1 ring-blue-100 rounded-xl flex items-center justify-center text-sm"><i class="fa-solid fa-weight-hanging"></i></div>
                     </div>
                     <div class="mt-3.5 pt-2.5 border-t bc border-slate-100 flex items-center gap-1.5 text-[11px]">
-                        <span id="kpiCompletedTag" class="bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded font-bold text-[10px]">0 completed</span>
+                        <span id="kpiCompletedTag" class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md font-bold text-[10px]">0 completed</span>
                         <span class="tmu text-slate-400 font-medium">database total</span>
                     </div>
                 </div>
-                <div class="cd bg-white p-4 rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md transition-all">
+                <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-500 to-cyan-500"></div>
                     <div class="flex justify-between items-start">
                         <div>
                             <p class="text-[10px] font-bold tmu text-slate-400 uppercase tracking-wider">Active Bins</p>
-                            <p class="text-2xl font-extrabold tm text-slate-900 mt-1 tracking-tight leading-none tabular-nums"><span id="kpiActiveBins">0</span> <span class="text-[11px] font-semibold tmu text-slate-400" id="kpiTotalBinsTxt">of 0</span></p>
+                            <p class="text-[26px] font-extrabold tm text-slate-900 mt-1.5 tracking-tight leading-none tabular-nums"><span id="kpiActiveBins">0</span> <span class="text-[11px] font-semibold tmu text-slate-400" id="kpiTotalBinsTxt">of 0</span></p>
                         </div>
-                        <div class="w-9 h-9 bg-sky-50 text-sky-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-dumpster"></i></div>
+                        <div class="w-10 h-10 bg-sky-50 text-sky-600 ring-1 ring-sky-100 rounded-xl flex items-center justify-center text-sm"><i class="fa-solid fa-dumpster"></i></div>
                     </div>
                     <div class="mt-3.5 pt-2.5 border-t bc border-slate-100 flex items-center gap-1.5 text-[11px]">
-                        <span id="kpiAvgFillTag" class="bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded font-bold text-[10px]">Avg 0%</span>
+                        <span id="kpiAvgFillTag" class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md font-bold text-[10px]">Avg 0%</span>
                         <span id="kpiOfflineTxt" class="tmu text-slate-400 font-medium">0 inactive</span>
                     </div>
                 </div>
-                <div class="cd bg-white p-4 rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md transition-all">
+                <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-500"></div>
                     <div class="flex justify-between items-start">
                         <div>
                             <p class="text-[10px] font-bold tmu text-slate-400 uppercase tracking-wider">Pending / Overdue</p>
-                            <p class="text-2xl font-extrabold tm text-slate-900 mt-1 tracking-tight leading-none tabular-nums"><span id="kpiPendingCols">0</span> <span class="text-[11px] font-semibold tmu text-slate-400" id="kpiTotalColsTxt">of 0</span></p>
+                            <p class="text-[26px] font-extrabold tm text-slate-900 mt-1.5 tracking-tight leading-none tabular-nums"><span id="kpiPendingCols">0</span> <span class="text-[11px] font-semibold tmu text-slate-400" id="kpiTotalColsTxt">of 0</span></p>
                         </div>
-                        <div class="w-9 h-9 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-truck-fast"></i></div>
+                        <div class="w-10 h-10 bg-amber-50 text-amber-600 ring-1 ring-amber-100 rounded-xl flex items-center justify-center text-sm"><i class="fa-solid fa-truck-fast"></i></div>
                     </div>
                     <div class="mt-3.5 pt-2.5 border-t bc border-slate-100 flex items-center gap-1.5 text-[11px]">
-                        <span id="kpiOverdueTag" class="bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded font-bold text-[10px]">0 overdue</span>
+                        <span id="kpiOverdueTag" class="bg-amber-50 text-amber-700 px-2 py-0.5 rounded-md font-bold text-[10px]">0 overdue</span>
                         <span id="kpiComplaintsTxt" class="tmu text-slate-400 font-medium">0 open complaints</span>
                     </div>
                 </div>
-                <div class="cd bg-white p-4 rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:shadow-md transition-all">
+                <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
+                    <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-500"></div>
                     <div class="flex justify-between items-start">
                         <div>
                             <p class="text-[10px] font-bold tmu text-slate-400 uppercase tracking-wider">Recycling Rate</p>
-                            <p class="text-2xl font-extrabold tm text-slate-900 mt-1 tracking-tight leading-none tabular-nums"><span id="kpiRecyclingRate">0</span>%</p>
+                            <p class="text-[26px] font-extrabold tm text-slate-900 mt-1.5 tracking-tight leading-none tabular-nums"><span id="kpiRecyclingRate">0</span>%</p>
                         </div>
-                        <div class="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center text-sm"><i class="fa-solid fa-recycle"></i></div>
+                        <div class="w-10 h-10 bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 rounded-xl flex items-center justify-center text-sm"><i class="fa-solid fa-recycle"></i></div>
                     </div>
                     <div class="mt-3.5 pt-2.5 border-t bc border-slate-100 flex items-center gap-1.5 text-[11px]">
-                        <span id="kpiRcProcTag" class="bg-indigo-50 text-indigo-700 px-1.5 py-0.5 rounded font-bold text-[10px]">0 T/day</span>
+                        <span id="kpiRcProcTag" class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md font-bold text-[10px]">0 T/day</span>
                         <span class="tmu text-slate-400 font-medium">processed at hubs</span>
                     </div>
                 </div>
             </div>
 
-            <!-- QUICK ACTIONS BAR -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-                <button id="qaAddBin" class="ac cd bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/75 flex items-center gap-2.5 hover:shadow-sm hover:border-blue-400 transition-all text-left cursor-pointer group"><div class="w-8 h-8 bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-plus"></i></div><div class="min-w-0"><p class="text-[11.5px] font-bold tm text-slate-800 truncate">Add Bin</p><p class="text-[9.5px] tmu text-slate-400 truncate">Register Nashik bin</p></div></button>
-                <button id="qaLogCol" class="ac cd bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/75 flex items-center gap-2.5 hover:shadow-sm hover:border-teal-400 transition-all text-left cursor-pointer group"><div class="w-8 h-8 bg-teal-50 text-teal-600 group-hover:bg-teal-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-truck-ramp-box"></i></div><div class="min-w-0"><p class="text-[11.5px] font-bold tm text-slate-800 truncate">Log Collection</p><p class="text-[9.5px] tmu text-slate-400 truncate">Record pickup</p></div></button>
-                <button id="qaAddRoute" class="ac cd bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/75 flex items-center gap-2.5 hover:shadow-sm hover:border-indigo-400 transition-all text-left cursor-pointer group"><div class="w-8 h-8 bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-calendar-plus"></i></div><div class="min-w-0"><p class="text-[11.5px] font-bold tm text-slate-800 truncate">Schedule Route</p><p class="text-[9.5px] tmu text-slate-400 truncate">Plan dispatch</p></div></button>
-                <button id="qaBroadcast" class="ac cd bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/75 flex items-center gap-2.5 hover:shadow-sm hover:border-orange-400 transition-all text-left cursor-pointer group"><div class="w-8 h-8 bg-orange-50 text-orange-600 group-hover:bg-orange-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-bullhorn"></i></div><div class="min-w-0"><p class="text-[11.5px] font-bold tm text-slate-800 truncate">Broadcast Alert</p><p class="text-[9.5px] tmu text-slate-400 truncate">Notify operators</p></div></button>
-                <button id="qaEvalAlerts" class="ac cd bg-white px-3.5 py-2.5 rounded-xl border border-slate-200/75 flex items-center gap-2.5 hover:shadow-sm hover:border-violet-400 transition-all text-left cursor-pointer group col-span-2 sm:col-span-1"><div class="w-8 h-8 bg-violet-50 text-violet-600 group-hover:bg-violet-600 group-hover:text-white rounded-lg flex items-center justify-center transition-colors flex-shrink-0 text-xs"><i class="fa-solid fa-shield-halved"></i></div><div class="min-w-0"><p class="text-[11.5px] font-bold tm text-slate-800 truncate">Run Alert Check</p><p class="text-[9.5px] tmu text-slate-400 truncate">Evaluate thresholds</p></div></button>
-            </div>
-
-            <!-- MAP + ALERTS -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <div class="lg:col-span-2 cd bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden flex flex-col lg:h-[430px]">
-                    <div class="px-4 py-2.5 flex flex-wrap justify-between items-center gap-2 border-b bc border-slate-100 flex-shrink-0">
+            <!-- MAP (8 cols) + ALERTS (4 cols) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-8 cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden flex flex-col lg:h-[460px]">
+                    <div class="px-4 py-3 flex flex-wrap justify-between items-center gap-2 border-b bc border-slate-100 flex-shrink-0">
                         <div class="flex items-center gap-2">
                             <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                            <span class="text-[12.5px] font-bold tm text-slate-800">Nashik Geo-Map</span>
-                            <button id="mapRefBtn" class="text-[10px] font-semibold text-blue-600 hover:underline cursor-pointer ml-1"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>Sync</button>
-                            <button id="mapRoutesTog" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer ml-1"><i class="fa-solid fa-route mr-1"></i>Routes: ON</button>
+                            <span class="text-[13px] font-bold tm text-slate-800">Nashik Geo-Map</span>
+                            <button id="mapRefBtn" class="text-[10.5px] font-semibold text-blue-600 hover:underline cursor-pointer ml-1"><i class="fa-solid fa-arrows-rotate mr-0.5"></i>Sync</button>
+                            <button id="mapRoutesTog" class="text-[10.5px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer ml-1"><i class="fa-solid fa-route mr-1"></i>Routes: ON</button>
                         </div>
                         <div class="flex flex-wrap items-center gap-2.5 text-[9.5px] font-semibold text-slate-400">
                             <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Normal</span>
@@ -391,7 +501,7 @@
                         </div>
                     </div>
                     <div class="flex flex-col sm:flex-row flex-1 relative min-h-0">
-                        <div id="map" class="flex-1 bg-slate-50 z-10 min-h-[260px] h-full"></div>
+                        <div id="map" class="flex-1 bg-slate-50 z-10 min-h-[280px] h-full"></div>
                         <div class="msp w-full sm:w-48 p-3.5 border-t sm:border-t-0 sm:border-l bc border-slate-100 bg-slate-50/70 flex flex-col justify-between z-20 overflow-y-auto csb">
                             <div>
                                 <p class="text-[9.5px] font-bold tmu text-slate-400 uppercase tracking-wider mb-3">Bin Status</p>
@@ -413,9 +523,9 @@
                         </div>
                     </div>
                 </div>
-                <div class="cd bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] flex flex-col h-[360px] lg:h-[430px]">
-                    <div class="px-4 py-2.5 flex justify-between items-center border-b bc border-slate-100 flex-shrink-0">
-                        <span class="text-[12.5px] font-bold tm text-slate-800">Active Alerts</span>
+                <div class="lg:col-span-4 cd sw-card bg-white rounded-2xl border border-slate-200/80 flex flex-col h-[380px] lg:h-[460px]">
+                    <div class="px-4 py-3 flex justify-between items-center border-b bc border-slate-100 flex-shrink-0">
+                        <span class="text-[13px] font-bold tm text-slate-800">Active Alerts</span>
                         <div class="flex items-center gap-1">
                             <button class="af text-[9.5px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded cursor-pointer" data-f="all">All</button>
                             <button class="af text-[9.5px] font-bold text-slate-400 px-2 py-0.5 rounded cursor-pointer hover:text-slate-600" data-f="critical">Critical</button>
@@ -426,12 +536,24 @@
                 </div>
             </div>
 
-            <!-- RECYCLING CENTERS + TREND -->
-            <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
-                <div class="lg:col-span-3 cd bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+            <!-- TREND (5 cols) + RECYCLING CENTERS (7 cols) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div class="lg:col-span-5 cd sw-card bg-white rounded-2xl border border-slate-200/80 p-5 flex flex-col min-h-[300px]">
+                    <div class="flex justify-between items-center mb-3">
+                        <span class="text-[13px] font-bold tm text-slate-800">Collection Trend (Tons)</span>
+                        <div class="bg-slate-100 p-0.5 rounded-lg flex text-[10px] font-semibold" id="cTabs">
+                            <button class="ct px-2.5 py-0.5 rounded-md ta bg-white shadow-sm text-blue-700 cursor-pointer" data-p="daily">D</button>
+                            <button class="ct px-2.5 py-0.5 rounded-md ti text-slate-400 hover:text-slate-600 cursor-pointer" data-p="weekly">W</button>
+                            <button class="ct px-2.5 py-0.5 rounded-md ti text-slate-400 hover:text-slate-600 cursor-pointer" data-p="monthly">M</button>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-h-[210px] relative"><canvas id="trendC"></canvas></div>
+                </div>
+
+                <div class="lg:col-span-7 cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
                     <div class="px-4 py-3 flex justify-between items-center border-b bc border-slate-100">
                         <div class="flex items-center gap-2">
-                            <span class="text-[12.5px] font-bold tm text-slate-800">Recycling Centers</span>
+                            <span class="text-[13px] font-bold tm text-slate-800">Recycling Centers</span>
                             <span id="rcActiveBadge" class="text-[9.5px] font-bold bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded">0 Active</span>
                         </div>
                         <button id="dashAddRcBtn" class="text-[10.5px] font-semibold text-blue-600 hover:underline cursor-pointer flex items-center gap-1"><i class="fa-solid fa-plus text-[9px]"></i>Add Center</button>
@@ -450,55 +572,46 @@
                         </table>
                     </div>
                 </div>
-
-                <div class="lg:col-span-2 cd bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 flex flex-col min-h-[290px]">
-                    <div class="flex justify-between items-center mb-3">
-                        <span class="text-[12.5px] font-bold tm text-slate-800">Collection Trend (Tons)</span>
-                        <div class="bg-slate-100 p-0.5 rounded-lg flex text-[10px] font-semibold" id="cTabs">
-                            <button class="ct px-2.5 py-0.5 rounded-md ta bg-white shadow-sm text-blue-700 cursor-pointer" data-p="daily">D</button>
-                            <button class="ct px-2.5 py-0.5 rounded-md ti text-slate-400 hover:text-slate-600 cursor-pointer" data-p="weekly">W</button>
-                            <button class="ct px-2.5 py-0.5 rounded-md ti text-slate-400 hover:text-slate-600 cursor-pointer" data-p="monthly">M</button>
-                        </div>
-                    </div>
-                    <div class="flex-1 min-h-[200px] relative"><canvas id="trendC"></canvas></div>
-                </div>
             </div>
 
-            <!-- BOTTOM ROW -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- BALANCED 4-COLUMN BOTTOM BENTO -->
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                 <!-- Waste Mix -->
-                <div class="cd bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4">
-                    <div class="flex justify-between items-center mb-3"><span class="text-[12.5px] font-bold tm text-slate-800">Waste Mix</span></div>
-                    <div class="flex items-center gap-3.5">
+                <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-3"><span class="text-[13px] font-bold tm text-slate-800">Waste Mix</span><span class="text-[10px] font-semibold tmu text-slate-400">Share %</span></div>
+                    <div class="flex items-center gap-4 my-auto">
                         <div class="w-24 h-24 relative flex-shrink-0"><canvas id="wasteC"></canvas></div>
-                        <div id="wasteMixLegend" class="space-y-1.5 text-[10.5px] font-medium text-slate-500 flex-1"></div>
+                        <div id="wasteMixLegend" class="space-y-1.5 text-[11px] font-medium text-slate-500 flex-1"></div>
                     </div>
                 </div>
 
                 <!-- Fleet Status -->
-                <div class="cd bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4">
-                    <div class="flex justify-between items-center mb-3"><span class="text-[12.5px] font-bold tm text-slate-800">Fleet Status</span><span id="fleetTotalTxt" class="text-[10px] tmu text-slate-400 font-semibold">0 vehicles</span></div>
+                <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-3"><span class="text-[13px] font-bold tm text-slate-800">Fleet Status</span><span id="fleetTotalTxt" class="text-[10.5px] tmu text-slate-400 font-semibold">0 vehicles</span></div>
                     <div class="grid grid-cols-2 gap-2.5">
-                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-50/70"><div class="w-7 h-7 bg-blue-50 text-blue-600 rounded-md flex items-center justify-center text-xs"><i class="fa-solid fa-truck-moving"></i></div><div><p id="flEnRoute" class="text-[15px] font-extrabold tm text-slate-900 leading-none">0</p><p class="text-[9px] tmu text-slate-400 font-medium mt-0.5">En Route</p></div></div>
-                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-50/70"><div class="w-7 h-7 bg-sky-50 text-sky-600 rounded-md flex items-center justify-center text-xs"><i class="fa-solid fa-rotate-left"></i></div><div><p id="flReturning" class="text-[15px] font-extrabold tm text-slate-900 leading-none">0</p><p class="text-[9px] tmu text-slate-400 font-medium mt-0.5">Returning</p></div></div>
-                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-50/70"><div class="w-7 h-7 bg-amber-50 text-amber-600 rounded-md flex items-center justify-center text-xs"><i class="fa-solid fa-wrench"></i></div><div><p id="flMaint" class="text-[15px] font-extrabold tm text-slate-900 leading-none">0</p><p class="text-[9px] tmu text-slate-400 font-medium mt-0.5">Maintenance</p></div></div>
-                        <div class="flex items-center gap-2 p-2 rounded-lg bg-slate-50/70"><div class="w-7 h-7 bg-slate-200/70 text-slate-600 rounded-md flex items-center justify-center text-xs"><i class="fa-solid fa-square-parking"></i></div><div><p id="flIdle" class="text-[15px] font-extrabold tm text-slate-900 leading-none">0</p><p class="text-[9px] tmu text-slate-400 font-medium mt-0.5">Idle</p></div></div>
+                        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50/90 border border-slate-100"><div class="w-8 h-8 bg-blue-50 text-blue-600 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-truck-moving"></i></div><div><p id="flEnRoute" class="text-base font-extrabold tm text-slate-900 leading-none">0</p><p class="text-[9.5px] tmu text-slate-400 font-medium mt-0.5">En Route</p></div></div>
+                        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50/90 border border-slate-100"><div class="w-8 h-8 bg-sky-50 text-sky-600 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-rotate-left"></i></div><div><p id="flReturning" class="text-base font-extrabold tm text-slate-900 leading-none">0</p><p class="text-[9.5px] tmu text-slate-400 font-medium mt-0.5">Returning</p></div></div>
+                        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50/90 border border-slate-100"><div class="w-8 h-8 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-wrench"></i></div><div><p id="flMaint" class="text-base font-extrabold tm text-slate-900 leading-none">0</p><p class="text-[9.5px] tmu text-slate-400 font-medium mt-0.5">Maintenance</p></div></div>
+                        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50/90 border border-slate-100"><div class="w-8 h-8 bg-slate-200/70 text-slate-600 rounded-lg flex items-center justify-center text-xs"><i class="fa-solid fa-square-parking"></i></div><div><p id="flIdle" class="text-base font-extrabold tm text-slate-900 leading-none">0</p><p class="text-[9.5px] tmu text-slate-400 font-medium mt-0.5">Idle</p></div></div>
                     </div>
                 </div>
 
-                <!-- Processing Summary -->
-                <div class="cd bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4">
-                    <div class="flex justify-between items-center mb-3"><span class="text-[12.5px] font-bold tm text-slate-800">Processing Plants</span><span id="ppCountBadge" class="text-[10.5px] text-blue-600 font-semibold cursor-pointer hover:underline">Manage</span></div>
-                    <div id="ppSummaryBox" class="space-y-2.5 text-[10.5px]"></div>
+                <!-- Processing Plants -->
+                <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-3"><span class="text-[13px] font-bold tm text-slate-800">Processing Plants</span><span id="ppCountBadge" class="text-[10.5px] text-blue-600 font-semibold cursor-pointer hover:underline">Manage</span></div>
+                    <div id="ppSummaryBox" class="space-y-2.5 text-[11px] flex-1"></div>
                 </div>
 
-                <!-- Sector Performance -->
-                <div class="cd bg-white rounded-xl border border-slate-200/75 shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4">
-                    <div class="flex justify-between items-center mb-3"><span class="text-[12.5px] font-bold tm text-slate-800">Sector Score</span><span class="text-[10.5px] text-blue-600 font-semibold cursor-pointer hover:underline" id="secBtn">Details</span></div>
-                    <div id="sectorBars" class="space-y-2.5 text-[10.5px]"></div>
+                <!-- Sector Score -->
+                <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-5 flex flex-col justify-between">
+                    <div class="flex justify-between items-center mb-3"><span class="text-[13px] font-bold tm text-slate-800">Sector Score</span><span class="text-[10.5px] text-blue-600 font-semibold cursor-pointer hover:underline" id="secBtn">Details</span></div>
+                    <div id="sectorBars" class="space-y-2.5 text-[11px] flex-1"></div>
                 </div>
             </div>
         </section>
+
+        <!-- DEDICATED CITIZEN PORTAL VIEW -->
+        <section id="view-citizen" class="view-pane space-y-5"></section>
 
         <!-- 2..12 MODULE CONTAINERS (populated dynamically by app.js) -->
         <section id="view-bins" class="view-pane space-y-4"></section>
@@ -521,7 +634,7 @@
 <div id="tBox" class="fixed bottom-4 right-4 z-[9999] flex flex-col gap-1.5 pointer-events-none"></div>
 
 <!-- UNIVERSAL FORM MODAL -->
-<div class="mo fixed inset-0 bg-black/40 backdrop-blur-sm z-[500] flex items-center justify-center p-4" id="formModal">
+<div class="mo fixed inset-0 bg-black/45 backdrop-blur-sm z-[1200] flex items-center justify-center p-4" id="formModal">
     <div class="mb mc bg-white rounded-xl w-full max-w-lg shadow-xl overflow-hidden max-h-[90vh] flex flex-col">
         <div class="p-4 border-b bc border-slate-100 flex justify-between items-center flex-shrink-0">
             <h3 id="formModalTitle" class="text-[14px] font-bold tm text-slate-900">Modal</h3>
@@ -536,11 +649,14 @@
 </div>
 
 <!-- CONFIRMATION MODAL -->
-<div class="mo fixed inset-0 bg-black/40 backdrop-blur-sm z-[600] flex items-center justify-center p-4" id="confirmModal">
+<div class="mo fixed inset-0 bg-black/45 backdrop-blur-sm z-[1300] flex items-center justify-center p-4" id="confirmModal">
     <div class="mb mc bg-white rounded-xl w-full max-w-sm shadow-xl overflow-hidden">
-        <div class="p-4 border-b bc border-slate-100 flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center text-sm"><i class="fa-solid fa-triangle-exclamation"></i></div>
-            <h3 id="confirmTitle" class="text-[13px] font-bold tm text-slate-900">Confirm Action</h3>
+        <div class="p-4 border-b bc border-slate-100 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center text-sm"><i class="fa-solid fa-triangle-exclamation"></i></div>
+                <h3 id="confirmTitle" class="text-[13px] font-bold tm text-slate-900">Confirm Action</h3>
+            </div>
+            <button type="button" class="mx w-7 h-7 bg-slate-50 hover:bg-slate-100 rounded-md flex items-center justify-center text-slate-400 cursor-pointer" aria-label="Close"><i class="fa-solid fa-xmark text-xs"></i></button>
         </div>
         <div class="p-4">
             <p id="confirmMsg" class="text-[12px] ts text-slate-600 leading-relaxed">Are you sure?</p>
@@ -553,7 +669,7 @@
 </div>
 
 <!-- SECTOR DETAIL MODAL -->
-<div class="mo fixed inset-0 bg-black/40 backdrop-blur-sm z-[500] flex items-center justify-center p-4" id="secM">
+<div class="mo fixed inset-0 bg-black/45 backdrop-blur-sm z-[1200] flex items-center justify-center p-4" id="secM">
     <div class="mb mc bg-white rounded-xl w-full max-w-md shadow-xl overflow-hidden">
         <div class="p-4 border-b bc border-slate-100 flex justify-between items-center">
             <h3 class="text-[13px] font-bold tm text-slate-900" id="secTitle">Sector Performance Details</h3>
@@ -566,6 +682,6 @@
     </div>
 </div>
 
-<script src="/static/js/app.js"></script>
+<script src="/static/js/app.js?v=20261210c"></script>
 </body>
 </html>

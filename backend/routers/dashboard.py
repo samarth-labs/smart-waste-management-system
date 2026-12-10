@@ -246,6 +246,49 @@ def get_dashboard_overview(_user=Depends(require_auth)):
     }
 
 
+@router.get("/citizen/overview")
+def get_citizen_overview(user=Depends(require_auth)):
+    """Return Nashik public bins, recycling hubs, ward pickup routes, and the citizen's complaints."""
+    with get_db_connection() as conn:
+        bins = conn.execute(
+            "SELECT id, bin_code, location, zone, waste_type, fill_level, status, latitude, longitude, last_collected_at FROM waste_bins WHERE status = 'active' ORDER BY zone, bin_code"
+        ).fetchall()
+        rcs = conn.execute(
+            "SELECT id, center_code, name, zone, address, capacity_tons_day, used_tons_day, status, latitude, longitude FROM recycling_centers ORDER BY id"
+        ).fetchall()
+        routes = conn.execute(
+            """
+            SELECT r.id, r.route_code, r.name, r.zone, r.scheduled_time, r.priority, r.stops_count, r.status, v.vehicle_code
+            FROM routes r
+            LEFT JOIN vehicles v ON r.vehicle_id = v.id
+            ORDER BY r.scheduled_time ASC
+            """
+        ).fetchall()
+        my_reports = conn.execute(
+            """
+            SELECT c.*, b.bin_code
+            FROM citizen_reports c
+            LEFT JOIN waste_bins b ON c.bin_id = b.id
+            WHERE c.submitted_by = ?
+            ORDER BY c.created_at DESC
+            """,
+            (user["id"],),
+        ).fetchall()
+    reports_list = [dict(r) for r in my_reports]
+    return {
+        "bins": [dict(b) for b in bins],
+        "recycling_centers": [dict(r) for r in rcs],
+        "routes": [dict(rt) for rt in routes],
+        "complaints": reports_list,
+        "summary": {
+            "total": len(reports_list),
+            "open": sum(1 for r in reports_list if r["status"] == "open"),
+            "in_progress": sum(1 for r in reports_list if r["status"] == "in_progress"),
+            "resolved": sum(1 for r in reports_list if r["status"] == "resolved"),
+        },
+    }
+
+
 @router.get("/analytics")
 def get_analytics(_user=Depends(require_auth)):
     """Comprehensive database-derived analytics for the Analytics & Reports module."""

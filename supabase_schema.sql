@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'operator' CHECK (role IN ('admin', 'operator', 'viewer')),
+    role TEXT NOT NULL DEFAULT 'operator' CHECK (role IN ('admin', 'operator', 'viewer', 'citizen')),
     zone TEXT NOT NULL DEFAULT 'All Zones',
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
     last_login TEXT,
@@ -157,6 +157,7 @@ CREATE TABLE IF NOT EXISTS citizen_reports (
     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'resolved', 'rejected')),
     resolution_notes TEXT NOT NULL DEFAULT '',
     assigned_to BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    submitted_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );

@@ -47,10 +47,13 @@ def list_complaints(
     status_filter: str = Query("", alias="status"),
     priority: str = Query(""),
     zone: str = Query(""),
-    _user=Depends(require_auth),
+    user=Depends(require_auth),
 ):
     clauses = []
     params = []
+    if user["role"] == "citizen":
+        clauses.append("c.submitted_by = ?")
+        params.append(user["id"])
     if search.strip():
         q = f"%{search.strip()}%"
         clauses.append("(c.ticket_code LIKE ? OR c.citizen_name LIKE ? OR c.location LIKE ? OR c.zone LIKE ?)")
@@ -84,7 +87,7 @@ def list_complaints(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-def create_complaint(payload: ComplaintCreate, _user=Depends(require_auth)):
+def create_complaint(payload: ComplaintCreate, user=Depends(require_auth)):
     now_iso = utc_now_iso()
     with get_db_connection() as conn:
         max_id = conn.execute("SELECT COALESCE(MAX(id), 0) FROM citizen_reports").fetchone()[0]
@@ -94,8 +97,8 @@ def create_complaint(payload: ComplaintCreate, _user=Depends(require_auth)):
                 """
                 INSERT INTO citizen_reports (
                     ticket_code, citizen_name, citizen_phone, zone, location, category,
-                    description, bin_id, priority, status, resolution_notes, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, ?)
+                    description, bin_id, priority, status, resolution_notes, submitted_by, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'open', '', ?, ?, ?)
                 """,
                 (
                     ticket_code,
@@ -107,6 +110,7 @@ def create_complaint(payload: ComplaintCreate, _user=Depends(require_auth)):
                     payload.description.strip(),
                     payload.bin_id,
                     payload.priority,
+                    user["id"],
                     now_iso,
                     now_iso,
                 ),

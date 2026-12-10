@@ -1,5 +1,6 @@
 """Authentication endpoints (login, logout, session status)."""
 
+import sqlite3
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
@@ -24,6 +25,14 @@ class LoginRequest(BaseModel):
 class ChangePasswordRequest(BaseModel):
     current_password: str = Field(..., min_length=1, max_length=128)
     new_password: str = Field(..., min_length=6, max_length=128)
+
+
+class CitizenRegisterRequest(BaseModel):
+    username: str = Field(..., min_length=3, max_length=64, pattern="^[a-zA-Z0-9_.-]+$")
+    full_name: str = Field(..., min_length=2, max_length=120)
+    email: str = Field(..., min_length=5, max_length=120)
+    zone: str = Field("Panchavati", min_length=2, max_length=80)
+    password: str = Field(..., min_length=6, max_length=128)
 
 
 @router.post("/login")
@@ -108,3 +117,44 @@ def change_password(payload: ChangePasswordRequest, user=Depends(require_auth)):
             (new_hash, utc_now_iso(), user["id"]),
         )
     return {"message": "Password updated successfully"}
+
+
+@router.post("/register-citizen", status_code=status.HTTP_201_CREATED)
+def register_citizen(payload: CitizenRegisterRequest, response: Response):
+    """Create a new citizen portal account and sign the citizen in."""
+    now_iso = utc_now_iso()
+    username = payload.username.strip().lower()
+    email = payload.email.strip().lower()
+    pw_hash = hash_password(payload.password)
+
+    with get_db_connection() as conn:
+        try:
+            cur = conn.execute(
+                """
+                INSERT INTO users (
+                    username, full_name, email, password_hash, role, zone,
+                    status, last_login, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, 'citizen', ?, 'active', ?, ?, ?)
+                """,
+                (username, payload.full_name.strip(), email, pw_hash, payload.zone.strip(), now_iso, now_iso, now_iso),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Username or email already exists",
+            )
+        user = conn.execute(
+            "SELECT id, username, full_name, email, role, zone, status FROM users WHERE id = ?",
+            (cur.lastrowid,),
+        ).fetchone()
+
+    token = create_session_token(user["id"], user["username"], user["role"])
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=token,
+        httponly=True,
+        samesite="lax",
+        max_age=SESSION_MAX_AGE_SECONDS,
+        path="/",
+    )
+    return {"user": dict(user)}

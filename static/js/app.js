@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   'use strict';
 
   const ZONES = [
@@ -131,6 +131,10 @@
     return state.user && state.user.role === 'admin';
   }
 
+  function isCitizen() {
+    return state.user && state.user.role === 'citizen';
+  }
+
   async function api(url, options = {}) {
     const opts = {
       credentials: 'same-origin',
@@ -162,6 +166,35 @@
   }
 
   /* ---------------- MODALS & CONFIRM ---------------- */
+  function closeModal(modalEl) {
+    if (!modalEl) return;
+    modalEl.classList.remove('on');
+    if (modalEl.id === 'formModal' && state.pickerMap) {
+      try { state.pickerMap.remove(); } catch {}
+      state.pickerMap = null;
+    }
+  }
+
+  function closeAllModals() {
+    document.querySelectorAll('.mo.on').forEach(m => closeModal(m));
+  }
+
+  // Global delegated modal close so Cancel, X (.mx), and backdrop clicks always work
+  document.addEventListener('click', e => {
+    const closeBtn = e.target.closest('.mx, [data-close-modal]');
+    if (closeBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const mo = closeBtn.closest('.mo');
+      if (mo) closeModal(mo);
+      else closeAllModals();
+      return;
+    }
+    if (e.target.classList && e.target.classList.contains('mo')) {
+      closeModal(e.target);
+    }
+  });
+
   function openConfirm(title, message, onConfirm, okLabel = 'Delete') {
     document.getElementById('confirmTitle').textContent = title;
     document.getElementById('confirmMsg').textContent = message;
@@ -173,7 +206,7 @@
       btn.textContent = 'Processing...';
       try {
         await onConfirm();
-        modal.classList.remove('on');
+        closeModal(modal);
       } catch (err) {
         toast(err.message, 'err');
       } finally {
@@ -291,7 +324,7 @@
         submitBtn.textContent = 'Saving...';
         try {
           await onSubmit(payload);
-          modal.classList.remove('on');
+          closeModal(modal);
         } catch (err) {
           toast(err.message, 'err');
         } finally {
@@ -319,8 +352,30 @@
     document.getElementById('userAvatar').textContent = initials || 'AD';
     document.getElementById('userDisplayName').textContent = state.user.full_name || state.user.username;
     document.getElementById('userDisplayRole').textContent = state.user.role;
-    const usersNav = document.querySelector('.sb-item[data-p="users"]');
-    if (usersNav) usersNav.style.display = isAdmin() ? '' : 'none';
+
+    const citizenMode = isCitizen();
+    const citizenAllowed = new Set(['citizen', 'complaints']);
+    document.querySelectorAll('.sb-item').forEach(el => {
+      const p = el.dataset.p;
+      if (citizenMode) {
+        el.style.display = citizenAllowed.has(p) ? '' : 'none';
+      } else {
+        if (p === 'citizen') el.style.display = 'none';
+        else if (p === 'users') el.style.display = isAdmin() ? '' : 'none';
+        else el.style.display = '';
+      }
+    });
+    document.querySelectorAll('.sb-sec').forEach((sec, idx) => {
+      sec.style.display = citizenMode && idx > 0 ? 'none' : '';
+    });
+    const goalBox = document.querySelector('.sb-goal');
+    if (goalBox) goalBox.style.display = citizenMode ? 'none' : '';
+    const goSettings = document.getElementById('goSettingsBtn');
+    if (goSettings) goSettings.style.display = citizenMode ? 'none' : '';
+    const nBtnEl = document.getElementById('nBtn');
+    if (nBtnEl) nBtnEl.style.display = citizenMode ? 'none' : '';
+    const sWrap = document.getElementById('sIn')?.closest('.relative');
+    if (sWrap) sWrap.style.display = citizenMode ? 'none' : '';
   }
 
   async function checkSession() {
@@ -389,7 +444,7 @@
 
     document.querySelectorAll('.sb-item').forEach(item => {
       if (item.dataset.p === view) {
-        item.className = 'sb-item flex items-center gap-3 px-3 py-2 bg-blue-600 text-white rounded-lg text-[12.5px] font-semibold transition-colors relative';
+        item.className = 'sb-item flex items-center gap-3 px-3 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg text-[12.5px] font-semibold shadow-sm shadow-blue-600/20 transition-all relative';
       } else {
         item.className = 'sb-item flex items-center gap-3 px-3 py-2 text-slate-400 hover:text-slate-100 hover:bg-white/5 rounded-lg text-[12.5px] font-medium transition-colors relative';
       }
@@ -406,6 +461,7 @@
     if (!state.user) return;
     try {
       switch (state.activeView) {
+        case 'citizen': await loadCitizenPortal(); break;
         case 'dashboard': await loadDashboard(); break;
         case 'bins': await loadBinsView(); break;
         case 'collections': await loadCollectionsView(); break;
@@ -439,8 +495,369 @@
   }
 
   async function initAfterAuth() {
+    if (isCitizen()) {
+      await navigateTo('citizen');
+      return;
+    }
     await loadRefs();
     await navigateTo('dashboard');
+  }
+
+  /* ---------------- CITIZEN PORTAL VIEW ---------------- */
+  async function loadCitizenPortal() {
+    const data = await api('/api/citizen/overview');
+    const sum = data.summary || { total: 0, open: 0, in_progress: 0, resolved: 0 };
+    const reports = data.complaints || [];
+    const bins = data.bins || [];
+    const rcs = data.recycling_centers || [];
+    const routes = data.routes || [];
+
+    if (!state.citPortal) {
+      state.citPortal = {
+        zone: state.user?.zone && ZONES.includes(state.user.zone) ? state.user.zone : 'ALL',
+        wasteType: 'ALL',
+        ticketStatus: 'ALL',
+        segTab: 'organic',
+      };
+    }
+    const cp = state.citPortal;
+
+    const zoneBins = cp.zone === 'ALL' ? bins : bins.filter(b => b.zone === cp.zone);
+    const filteredBins = cp.wasteType === 'ALL' ? zoneBins : zoneBins.filter(b => b.waste_type === cp.wasteType);
+    const zoneRoutes = cp.zone === 'ALL' ? routes : routes.filter(r => r.zone === cp.zone);
+    const zoneRcs = cp.zone === 'ALL' ? rcs : rcs.filter(r => r.zone === cp.zone);
+    const filteredReports = cp.ticketStatus === 'ALL' ? reports : reports.filter(r => r.status === cp.ticketStatus);
+    const availableBins = zoneBins.filter(b => b.fill_level < 65).length;
+
+    const segGuides = {
+      organic: {
+        title: 'Wet / Organic Waste (Green Bin)',
+        color: 'emerald',
+        items: ['Kitchen vegetable & fruit peels', 'Cooked food leftovers & tea leaves', 'Garden leaves, flowers & puja nirmalya', 'Eggshells & coffee grounds'],
+        tip: 'Sent to Nashik Khat Prakalp Composting & Ambad Biomethanation plants.',
+      },
+      recyclable: {
+        title: 'Dry / Recyclable Waste (Blue Bin)',
+        color: 'blue',
+        items: ['Clean plastic bottles, milk pouches & containers', 'Cardboard boxes, newspapers & office paper', 'Glass jars, tin cans & aluminum foil', 'Clean packaging & tetra packs'],
+        tip: 'Keep dry and unsoiled before dropping at your nearest MRF Recycling Center.',
+      },
+      hazardous: {
+        title: 'Domestic Hazardous & E-Waste (Red/Special)',
+        color: 'rose',
+        items: ['Expired medicines, syringes & sanitary waste', 'Batteries, CFL bulbs & old electronics', 'Paint tins, pesticide bottles & solvents', 'Broken glass wrapped safely in newspaper'],
+        tip: 'Never mix with wet waste. Hand over separately to NMC hazmat collection.',
+      },
+    };
+    const activeGuide = segGuides[cp.segTab] || segGuides.organic;
+
+    const el = document.getElementById('view-citizen');
+    el.innerHTML = `
+      <!-- Citizen Portal Executive Header with Ward Selector -->
+      <div class="cd sw-card bg-white rounded-2xl p-5 border border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative overflow-hidden">
+        <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500"></div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+            <span class="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Nashik Citizen Portal
+            </span>
+            <span class="text-[11px] ts text-slate-500">Home Ward: <b class="tm text-slate-700">${esc(state.user.zone)}</b></span>
+          </div>
+          <h2 class="text-xl sm:text-[22px] font-extrabold tracking-tight tm text-slate-900">Welcome, ${esc(state.user.full_name)}</h2>
+          <p class="text-[12px] ts text-slate-500 mt-0.5">Find nearby smart bins, check ward garbage pickup schedules, recycling drop-offs, and track your reports.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="relative">
+            <i class="fa-solid fa-location-dot text-emerald-600 text-[11px] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <select id="citZoneSelect" class="ib h-10 pl-8 pr-3 bg-slate-50 border border-slate-200 tm text-slate-800 rounded-xl text-[12px] font-semibold outline-none focus:border-emerald-500 cursor-pointer">
+              <option value="ALL" ${cp.zone === 'ALL' ? 'selected' : ''}>All Nashik Zones</option>
+              ${ZONES.map(z => `<option value="${esc(z)}" ${cp.zone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}
+            </select>
+          </div>
+          <button id="citNewComplaintBtn" class="h-10 px-4 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold text-[12px] rounded-xl shadow-sm shadow-emerald-600/25 cursor-pointer flex items-center gap-2 transition-all">
+            <i class="fa-solid fa-plus text-[11px]"></i>Report Waste Issue
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 Citizen KPI Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-500 to-teal-500"></div>
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-[10px] font-bold tmu text-slate-400 uppercase tracking-wider">Bins in ${esc(cp.zone === 'ALL' ? 'Nashik' : cp.zone)}</p>
+              <p class="text-2xl font-extrabold tm text-slate-900 mt-1.5 tabular-nums">${zoneBins.length}</p>
+            </div>
+            <div class="w-10 h-10 bg-emerald-50 text-emerald-600 ring-1 ring-emerald-100 rounded-xl flex items-center justify-center text-sm"><i class="fa-solid fa-dumpster"></i></div>
+          </div>
+          <p class="text-[11px] font-semibold text-emerald-600 mt-3 pt-2.5 border-t bc border-slate-100">${availableBins} bins ready for drop-off</p>
+        </div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500"></div>
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-[10px] font-bold tmu text-slate-400 uppercase tracking-wider">Pickup Routes</p>
+              <p class="text-2xl font-extrabold tm text-slate-900 mt-1.5 tabular-nums">${zoneRoutes.length}</p>
+            </div>
+            <div class="w-10 h-10 bg-blue-50 text-blue-600 ring-1 ring-blue-100 rounded-xl flex items-center justify-center text-sm"><i class="fa-solid fa-truck-fast"></i></div>
+          </div>
+          <p class="text-[11px] ts text-slate-500 mt-3 pt-2.5 border-t bc border-slate-100">Scheduled &amp; active in ward</p>
+        </div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-500 to-orange-500"></div>
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-[10px] font-bold tmu text-slate-400 uppercase tracking-wider">My Open Tickets</p>
+              <p class="text-2xl font-extrabold tm text-slate-900 mt-1.5 tabular-nums">${sum.open + sum.in_progress}</p>
+            </div>
+            <div class="w-10 h-10 bg-amber-50 text-amber-600 ring-1 ring-amber-100 rounded-xl flex items-center justify-center text-sm"><i class="fa-solid fa-clipboard-list"></i></div>
+          </div>
+          <p class="text-[11px] ts text-slate-500 mt-3 pt-2.5 border-t bc border-slate-100">${sum.total} total submitted by you</p>
+        </div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all relative overflow-hidden">
+          <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-indigo-500 to-violet-500"></div>
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-[10px] font-bold tmu text-slate-400 uppercase tracking-wider">Resolved Issues</p>
+              <p class="text-2xl font-extrabold tm text-slate-900 mt-1.5 tabular-nums">${sum.resolved}</p>
+            </div>
+            <div class="w-10 h-10 bg-indigo-50 text-indigo-600 ring-1 ring-indigo-100 rounded-xl flex items-center justify-center text-sm"><i class="fa-solid fa-circle-check"></i></div>
+          </div>
+          <p class="text-[11px] text-indigo-600 font-semibold mt-3 pt-2.5 border-t bc border-slate-100">Verified NMC completions</p>
+        </div>
+      </div>
+
+      <!-- Interactive Map + Nearby Bins Finder -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden flex flex-col h-[410px]">
+          <div class="px-4 py-3 border-b bc border-slate-100 flex flex-wrap justify-between items-center gap-2">
+            <span class="text-[13px] font-bold tm text-slate-800"><i class="fa-solid fa-map-location-dot text-emerald-600 mr-1.5"></i>Nashik Bin &amp; Recycling Locator</span>
+            <div class="flex items-center gap-2 text-[9.5px] font-semibold text-slate-400">
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span>Available</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span>Medium</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Full</span>
+              <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-indigo-500"></span>Recycling</span>
+            </div>
+          </div>
+          <div id="citizenMapBox" class="flex-1 bg-slate-50"></div>
+        </div>
+
+        <div class="lg:col-span-5 cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden flex flex-col h-[410px]">
+          <div class="px-4 py-3 border-b bc border-slate-100 space-y-2">
+            <div class="flex justify-between items-center">
+              <span class="text-[13px] font-bold tm text-slate-800">Nearby Smart Bins (${filteredBins.length})</span>
+              <span class="text-[10px] text-slate-400 font-semibold">${esc(cp.zone === 'ALL' ? 'All Zones' : cp.zone)}</span>
+            </div>
+            <div class="flex flex-wrap gap-1">
+              ${['ALL', 'Organic', 'Recyclable', 'General', 'Hazardous'].map(wt => `
+                <button class="cit-wt px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${cp.wasteType === wt ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}" data-wt="${wt}">${wt === 'ALL' ? 'All Types' : wt}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="flex-1 overflow-y-auto csb divide-y bc divide-slate-100">
+            ${filteredBins.length ? filteredBins.map(b => {
+              const bar = b.fill_level >= 85 ? 'bg-rose-500' : b.fill_level >= 65 ? 'bg-amber-500' : 'bg-emerald-500';
+              return `<div class="p-3 flex items-center justify-between gap-2 hover:bg-slate-50/70">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5">
+                    <span class="font-bold text-[12px] tm text-slate-800">${esc(b.bin_code)}</span>
+                    ${badge(b.waste_type, b.waste_type === 'Hazardous' ? 'crit' : b.waste_type === 'Organic' ? 'ok' : 'info')}
+                  </div>
+                  <p class="text-[10.5px] ts text-slate-500 truncate mt-0.5">${esc(b.location)}, ${esc(b.zone)}</p>
+                  <div class="flex items-center gap-2 mt-1.5">
+                    <div class="w-20 pb bg-slate-100 h-1.5 rounded-full"><div class="${bar} h-full rounded-full" style="width:${b.fill_level}%"></div></div>
+                    <span class="text-[10px] font-bold tm">${b.fill_level}% full</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 flex-shrink-0">
+                  <button class="cit-bin-loc px-2 py-1 text-[10px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg cursor-pointer" data-lat="${b.latitude}" data-lng="${b.longitude}" data-lbl="${esc(b.bin_code + ' - ' + b.location)}" title="Show on map"><i class="fa-solid fa-location-crosshairs"></i></button>
+                  <button class="cit-bin-rep px-2 py-1 text-[10px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg cursor-pointer" data-id="${b.id}">Report</button>
+                </div>
+              </div>`;
+            }).join('') : `<div class="p-8 text-center text-slate-400 text-[12px]">No active bins match this zone &amp; type filter.</div>`}
+          </div>
+        </div>
+      </div>
+
+      <!-- Pickup Schedule + Recycling Drop-Offs + Waste Segregation Guide -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Ward Pickup Schedule -->
+        <div class="cd bg-white rounded-2xl border border-slate-200/80 overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b bc border-slate-100 flex justify-between items-center">
+            <span class="text-[13px] font-bold tm text-slate-800"><i class="fa-solid fa-truck-fast text-blue-600 mr-1.5"></i>Ward Pickup Schedule</span>
+            <span class="text-[10px] text-slate-400 font-semibold">${zoneRoutes.length} routes</span>
+          </div>
+          <div class="p-3 space-y-2.5 max-h-64 overflow-y-auto csb">
+            ${zoneRoutes.length ? zoneRoutes.map(rt => `
+              <div class="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex justify-between items-start gap-2">
+                <div class="min-w-0">
+                  <p class="text-[12px] font-bold tm text-slate-800 truncate">${esc(rt.route_code)} — ${esc(rt.name)}</p>
+                  <p class="text-[10.5px] ts text-slate-500 mt-0.5">${esc(rt.zone)} • ${rt.stops_count} stops ${rt.vehicle_code ? '• Truck ' + esc(rt.vehicle_code) : ''}</p>
+                  <p class="text-[10px] text-slate-400 mt-0.5"><i class="fa-regular fa-clock mr-1"></i>${fmtDate(rt.scheduled_time)}</p>
+                </div>
+                ${statusBadge(rt.status)}
+              </div>
+            `).join('') : '<p class="text-center text-slate-400 text-[11.5px] py-6">No routes scheduled for this zone. Switch to All Zones to view city routes.</p>'}
+          </div>
+        </div>
+
+        <!-- Recycling Drop-Off Centers -->
+        <div class="cd bg-white rounded-2xl border border-slate-200/80 overflow-hidden flex flex-col">
+          <div class="px-4 py-3 border-b bc border-slate-100 flex justify-between items-center">
+            <span class="text-[13px] font-bold tm text-slate-800"><i class="fa-solid fa-recycle text-indigo-600 mr-1.5"></i>Recycling Drop-Off Hubs</span>
+            <span class="text-[10px] text-slate-400 font-semibold">${(zoneRcs.length ? zoneRcs : rcs).length} hubs</span>
+          </div>
+          <div class="p-3 space-y-2.5 max-h-64 overflow-y-auto csb">
+            ${(zoneRcs.length ? zoneRcs : rcs).map(rc => `
+              <div class="p-2.5 rounded-xl bg-slate-50/80 border border-slate-100 flex justify-between items-center gap-2">
+                <div class="min-w-0">
+                  <p class="text-[12px] font-bold tm text-slate-800 truncate">${esc(rc.name)}</p>
+                  <p class="text-[10.5px] ts text-slate-500 truncate">${esc(rc.address)}</p>
+                  <p class="text-[10px] text-indigo-600 font-semibold mt-0.5">Load: ${rc.used_tons_day}/${rc.capacity_tons_day} T/day</p>
+                </div>
+                <button class="cit-bin-loc px-2.5 py-1.5 text-[10px] font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg cursor-pointer flex-shrink-0" data-lat="${rc.latitude}" data-lng="${rc.longitude}" data-lbl="${esc(rc.name)}">Map</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Interactive Waste Segregation Guide -->
+        <div class="cd bg-white rounded-2xl border border-slate-200/80 p-4 flex flex-col">
+          <div class="flex justify-between items-center mb-2.5">
+            <span class="text-[13px] font-bold tm text-slate-800"><i class="fa-solid fa-book-open text-emerald-600 mr-1.5"></i>Segregation Guide</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl mb-3">
+            <button class="cit-seg py-1.5 rounded-lg text-[10.5px] font-bold cursor-pointer ${cp.segTab === 'organic' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500'}" data-seg="organic">Wet Waste</button>
+            <button class="cit-seg py-1.5 rounded-lg text-[10.5px] font-bold cursor-pointer ${cp.segTab === 'recyclable' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500'}" data-seg="recyclable">Dry / Recycle</button>
+            <button class="cit-seg py-1.5 rounded-lg text-[10.5px] font-bold cursor-pointer ${cp.segTab === 'hazardous' ? 'bg-white text-rose-700 shadow-sm' : 'text-slate-500'}" data-seg="hazardous">Hazardous</button>
+          </div>
+          <p class="text-[12px] font-bold tm text-slate-800 mb-1.5">${esc(activeGuide.title)}</p>
+          <ul class="space-y-1 text-[11px] ts text-slate-600 flex-1">
+            ${activeGuide.items.map(it => `<li class="flex items-start gap-1.5"><i class="fa-solid fa-check text-emerald-500 text-[10px] mt-1"></i><span>${esc(it)}</span></li>`).join('')}
+          </ul>
+          <p class="text-[10.5px] bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-2 text-slate-500 mt-3"><i class="fa-solid fa-circle-info text-blue-500 mr-1"></i>${esc(activeGuide.tip)}</p>
+        </div>
+      </div>
+
+      <!-- My Complaints Tracker -->
+      <div class="cd bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
+        <div class="px-4 py-3 border-b bc border-slate-100 flex flex-wrap justify-between items-center gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-[13px] font-bold tm text-slate-800">My Waste Complaints</span>
+            <div class="flex gap-1">
+              ${['ALL', 'open', 'in_progress', 'resolved'].map(st => `
+                <button class="cit-ts px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${cp.ticketStatus === st ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}" data-st="${st}">${st === 'ALL' ? 'All' : st.replace('_', ' ')}</button>
+              `).join('')}
+            </div>
+          </div>
+          <button id="citAllTicketsBtn" class="text-[11px] font-semibold text-blue-600 hover:underline cursor-pointer">Open Full Ticket History</button>
+        </div>
+        <div class="divide-y bc divide-slate-100">
+          ${filteredReports.length ? filteredReports.map(r => `
+            <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/60 transition-colors">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="font-bold text-[12px] tm text-slate-800">${esc(r.ticket_code)}</span>
+                  <span class="text-[11px] font-semibold text-slate-700">${esc(r.category)}</span>
+                  ${statusBadge(r.status)}
+                  ${badge(r.priority, r.priority === 'Urgent' ? 'crit' : r.priority === 'High' ? 'warn' : 'slate')}
+                </div>
+                <p class="text-[11px] ts text-slate-500">${esc(r.location)}, ${esc(r.zone)} • ${fmtDate(r.created_at)}</p>
+                <p class="text-[11.5px] ts text-slate-600 mt-1">${esc(r.description)}</p>
+                ${r.resolution_notes ? `<p class="text-[11px] text-emerald-700 bg-emerald-50 rounded-lg px-2.5 py-1.5 mt-2 inline-block"><i class="fa-solid fa-circle-check mr-1"></i><b>NMC Update:</b> ${esc(r.resolution_notes)}</p>` : ''}
+              </div>
+            </div>
+          `).join('') : `<div class="p-8 text-center text-slate-400">
+            <i class="fa-regular fa-clipboard text-2xl mb-2"></i>
+            <p class="text-[12px] font-semibold">No complaints in this view</p>
+            <p class="text-[11px] mt-0.5">Click "Report Waste Issue" or click Report on any bin above.</p>
+          </div>`}
+        </div>
+      </div>
+    `;
+
+    el.querySelector('#citZoneSelect').addEventListener('change', e => { cp.zone = e.target.value; loadCitizenPortal(); });
+    el.querySelectorAll('.cit-wt').forEach(b => b.addEventListener('click', () => { cp.wasteType = b.dataset.wt; loadCitizenPortal(); }));
+    el.querySelectorAll('.cit-seg').forEach(b => b.addEventListener('click', () => { cp.segTab = b.dataset.seg; loadCitizenPortal(); }));
+    el.querySelectorAll('.cit-ts').forEach(b => b.addEventListener('click', () => { cp.ticketStatus = b.dataset.st; loadCitizenPortal(); }));
+    el.querySelector('#citAllTicketsBtn').addEventListener('click', () => navigateTo('complaints'));
+    el.querySelector('#citNewComplaintBtn').addEventListener('click', () => {
+      openComplaintModal({ citizen_name: state.user.full_name, zone: cp.zone === 'ALL' ? (state.user.zone || 'Panchavati') : cp.zone, category: 'Overflowing Bin', priority: 'Medium' });
+    });
+
+    el.querySelectorAll('.cit-bin-rep').forEach(btn => btn.addEventListener('click', () => {
+      const b = bins.find(x => x.id === +btn.dataset.id);
+      if (b) {
+        openComplaintModal({
+          citizen_name: state.user.full_name,
+          zone: b.zone,
+          location: b.location,
+          bin_id: b.id,
+          category: b.fill_level >= 85 ? 'Overflowing Bin' : 'Damaged Bin',
+          priority: b.fill_level >= 85 ? 'High' : 'Medium',
+        });
+      }
+    }));
+
+    window._citReportBin = binId => {
+      const b = bins.find(x => x.id === binId);
+      if (b) {
+        openComplaintModal({
+          citizen_name: state.user.full_name,
+          zone: b.zone,
+          location: b.location,
+          bin_id: b.id,
+          category: b.fill_level >= 85 ? 'Overflowing Bin' : 'Damaged Bin',
+          priority: b.fill_level >= 85 ? 'High' : 'Medium',
+        });
+      }
+    };
+
+    setTimeout(() => {
+      const box = document.getElementById('citizenMapBox');
+      if (!box) return;
+      if (state.citizenMap) {
+        state.citizenMap.remove();
+        state.citizenMap = null;
+      }
+      const street = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+      const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{x}/{y}', { maxZoom: 19 });
+      const cm = L.map(box, { center: [19.9975, 73.7898], zoom: 12, layers: [street] });
+      L.control.layers({ 'Street Map': street, 'Satellite': sat }, null, { position: 'topright', collapsed: true }).addTo(cm);
+      state.citizenMap = cm;
+
+      const mapBins = filteredBins.length ? filteredBins : bins;
+      mapBins.forEach(b => {
+        const cls = b.fill_level >= 85 ? 's-crit' : b.fill_level >= 65 ? 's-warn' : 's-ok';
+        const ic = L.divIcon({ className: '', html: `<div class="mk ${cls}" style="width:12px;height:12px"></div>`, iconSize: [12, 12], iconAnchor: [6, 6] });
+        L.marker([b.latitude, b.longitude], { icon: ic }).addTo(cm).bindPopup(`
+          <div style="font-family:Inter,sans-serif;min-width:155px">
+            <p style="font-size:12px;font-weight:700;margin:0 0 2px;color:#0f172a">${esc(b.bin_code)} (${esc(b.waste_type)})</p>
+            <p style="font-size:10px;color:#64748b;margin:0 0 6px">${esc(b.location)}, ${esc(b.zone)}</p>
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:10px;font-weight:700;color:${b.fill_level >= 85 ? '#dc2626' : '#16a34a'}">${b.fill_level}% full</span>
+              <button onclick="window._citReportBin(${b.id})" style="font-size:9px;font-weight:700;padding:3px 8px;border:none;border-radius:4px;cursor:pointer;background:#e11d48;color:#fff">Report</button>
+            </div>
+          </div>
+        `);
+      });
+
+      rcs.forEach(rc => {
+        const ic = L.divIcon({ className: '', html: `<div class="mk s-rc" style="width:14px;height:14px;border-radius:3px"></div>`, iconSize: [14, 14], iconAnchor: [7, 7] });
+        L.marker([rc.latitude, rc.longitude], { icon: ic }).addTo(cm).bindPopup(`<b>${esc(rc.name)}</b><br>${esc(rc.address)}<br>Load: ${rc.used_tons_day}/${rc.capacity_tons_day} T`);
+      });
+
+      el.querySelectorAll('.cit-bin-loc').forEach(btn => btn.addEventListener('click', () => {
+        const lat = parseFloat(btn.dataset.lat);
+        const lng = parseFloat(btn.dataset.lng);
+        const lbl = btn.dataset.lbl;
+        cm.setView([lat, lng], 15, { animate: true });
+        L.popup().setLatLng([lat, lng]).setContent(`<b style="font-family:Inter,sans-serif;font-size:11px">${esc(lbl)}</b>`).openOn(cm);
+      }));
+
+      setTimeout(() => cm.invalidateSize(), 150);
+    }, 60);
   }
 
   /* ---------------- NOTIFICATIONS ---------------- */
@@ -846,15 +1263,15 @@
 
   /* ---------------- MODULE HEADER & TABLE HELPERS ---------------- */
   function moduleHeader({ title, subtitle, addLabel, addId, exportDataset, extraBtns = '' }) {
-    return `<div class="flex flex-col sm:flex-row justify-between sm:items-center gap-2">
+    return `<div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 pb-1">
       <div>
-        <h2 class="text-lg font-bold tm text-slate-900 tracking-tight">${esc(title)}</h2>
-        <p class="text-[12px] ts text-slate-500">${esc(subtitle)}</p>
+        <h2 class="text-xl font-extrabold tm text-slate-900 tracking-tight">${esc(title)}</h2>
+        <p class="text-[12px] ts text-slate-500 mt-0.5">${esc(subtitle)}</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         ${extraBtns}
-        ${exportDataset ? `<button onclick="window._exportCsv('${exportDataset}')" class="h-8 px-3 cd bg-white border border-slate-200 rounded-lg flex items-center gap-1.5 text-[11px] font-semibold tm text-slate-600 cursor-pointer hover:bg-slate-50"><i class="fa-solid fa-download text-[10px] text-slate-400"></i>Export CSV</button>` : ''}
-        ${addLabel && canMutate() ? `<button id="${addId}" class="h-8 px-3.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg flex items-center gap-1.5 text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-plus text-[10px]"></i>${esc(addLabel)}</button>` : ''}
+        ${exportDataset ? `<button onclick="window._exportCsv('${exportDataset}')" class="h-9 px-3.5 cd bg-white border border-slate-200/90 rounded-xl flex items-center gap-1.5 text-[11.5px] font-semibold tm text-slate-700 cursor-pointer hover:bg-slate-50 shadow-sm transition-colors"><i class="fa-solid fa-download text-[10px] text-slate-400"></i>Export CSV</button>` : ''}
+        ${addLabel && canMutate() ? `<button id="${addId}" class="h-9 px-3.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl flex items-center gap-1.5 text-[11.5px] font-bold shadow-sm shadow-blue-600/20 cursor-pointer transition-all"><i class="fa-solid fa-plus text-[10px]"></i>${esc(addLabel)}</button>` : ''}
       </div>
     </div>`;
   }
@@ -871,14 +1288,14 @@
     const el = document.getElementById('view-bins');
     el.innerHTML = `
       ${moduleHeader({ title: 'Waste Bin Management', subtitle: 'Monitor, update fill levels, and manage Nashik smart waste bins', addLabel: 'Add Waste Bin', addId: 'btnAddBin', exportDataset: 'bins' })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex flex-wrap gap-2 items-center">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap gap-2 items-center">
         <input id="binSearch" value="${esc(f.search)}" placeholder="Search code, location, zone..." class="ib h-8 px-3 border border-slate-200 rounded-lg text-[12px] flex-1 min-w-[180px] outline-none focus:border-blue-500">
         <select id="binZone" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Zones</option>${ZONES.map(z => `<option ${f.zone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
         <select id="binStatus" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Status</option><option value="active" ${f.status === 'active' ? 'selected' : ''}>Active</option><option value="inactive" ${f.status === 'inactive' ? 'selected' : ''}>Inactive</option><option value="maintenance" ${f.status === 'maintenance' ? 'selected' : ''}>Maintenance</option></select>
         <select id="binType" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Types</option>${['General', 'Recyclable', 'Organic', 'Hazardous'].map(t => `<option ${f.waste_type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
         <select id="binSort" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="bin_code:asc" ${f.sort_by === 'bin_code' ? 'selected' : ''}>Sort: Code</option><option value="fill_level:desc" ${f.sort_by === 'fill_level' && f.sort_dir === 'desc' ? 'selected' : ''}>Sort: Highest Fill</option><option value="fill_level:asc" ${f.sort_by === 'fill_level' && f.sort_dir === 'asc' ? 'selected' : ''}>Sort: Lowest Fill</option><option value="zone:asc" ${f.sort_by === 'zone' ? 'selected' : ''}>Sort: Zone</option></select>
       </div>
-      <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="tbl w-full text-[11.5px]">
             <thead><tr class="border-b bc border-slate-100">
@@ -989,13 +1406,13 @@
     const el = document.getElementById('view-collections');
     el.innerHTML = `
       ${moduleHeader({ title: 'Waste Collection Management', subtitle: 'Schedule pickups, complete collections, and track collected tonnage', addLabel: 'Log Collection', addId: 'btnAddCol', exportDataset: 'collections' })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex flex-wrap gap-2 items-center">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap gap-2 items-center">
         <input id="colSearch" value="${esc(f.search)}" placeholder="Search code, bin, vehicle, zone..." class="ib h-8 px-3 border border-slate-200 rounded-lg text-[12px] flex-1 min-w-[180px] outline-none focus:border-blue-500">
         <select id="colZone" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Zones</option>${ZONES.map(z => `<option ${f.zone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
         <select id="colStatus" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Status</option>${['pending', 'in_progress', 'completed', 'overdue'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s.replace('_', ' ')}</option>`).join('')}</select>
         <select id="colType" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Waste Types</option>${['General', 'Recyclable', 'Organic', 'Hazardous', 'Other'].map(t => `<option ${f.waste_type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
       </div>
-      <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="tbl w-full text-[11.5px]">
             <thead><tr class="border-b bc border-slate-100">
@@ -1117,12 +1534,12 @@
     const el = document.getElementById('view-routes');
     el.innerHTML = `
       ${moduleHeader({ title: 'Collection Route Management', subtitle: 'Plan Nashik collection loops, assign vehicles, and track schedules', addLabel: 'Add Route', addId: 'btnAddRoute', exportDataset: 'routes' })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex flex-wrap gap-2">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap gap-2">
         <input id="rtSearch" value="${esc(f.search)}" placeholder="Search route code, name, zone..." class="ib h-8 px-3 border border-slate-200 rounded-lg text-[12px] flex-1 min-w-[180px] outline-none">
         <select id="rtZone" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Zones</option>${ZONES.map(z => `<option ${f.zone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
         <select id="rtStatus" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Status</option>${['active', 'scheduled', 'delayed', 'completed'].map(s => `<option ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       </div>
-      <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="tbl w-full text-[11.5px]">
             <thead><tr class="border-b bc border-slate-100">
@@ -1226,12 +1643,12 @@
     const el = document.getElementById('view-recycling');
     el.innerHTML = `
       ${moduleHeader({ title: 'Recycling Center Management', subtitle: 'Manage Nashik MRF and dry-waste recycling hubs', addLabel: 'Add Center', addId: 'btnAddRc', exportDataset: 'recycling_centers' })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex flex-wrap gap-2">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap gap-2">
         <input id="rcSearch" value="${esc(f.search)}" placeholder="Search code, name, zone..." class="ib h-8 px-3 border border-slate-200 rounded-lg text-[12px] flex-1 min-w-[180px] outline-none">
         <select id="rcZone" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Zones</option>${ZONES.map(z => `<option ${f.zone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
         <select id="rcStatus" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Status</option>${['active', 'warning', 'maintenance'].map(s => `<option ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       </div>
-      <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="tbl w-full text-[11.5px]">
             <thead><tr class="border-b bc border-slate-100">
@@ -1329,12 +1746,12 @@
     const el = document.getElementById('view-processing');
     el.innerHTML = `
       ${moduleHeader({ title: 'Waste Processing Plant Management', subtitle: 'Manage composting, biomethanation, WTE, and landfill facilities', addLabel: 'Add Plant', addId: 'btnAddPlant', exportDataset: 'processing_plants' })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex flex-wrap gap-2">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap gap-2">
         <input id="ppSearch" value="${esc(f.search)}" placeholder="Search plant code, name, type..." class="ib h-8 px-3 border border-slate-200 rounded-lg text-[12px] flex-1 min-w-[180px] outline-none">
         <select id="ppZone" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Zones</option>${ZONES.map(z => `<option ${f.zone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
         <select id="ppStatus" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Status</option>${['operational', 'maintenance', 'offline'].map(s => `<option ${f.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
       </div>
-      <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="tbl w-full text-[11.5px]">
             <thead><tr class="border-b bc border-slate-100">
@@ -1433,12 +1850,12 @@
     const el = document.getElementById('view-vehicles');
     el.innerHTML = `
       ${moduleHeader({ title: 'Vehicle & Fleet Management', subtitle: 'Manage collection trucks, assigned drivers, and operational status', addLabel: 'Add Vehicle', addId: 'btnAddVeh', exportDataset: 'vehicles' })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex flex-wrap gap-2">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap gap-2">
         <input id="vehSearch" value="${esc(f.search)}" placeholder="Search code, reg no, driver, zone..." class="ib h-8 px-3 border border-slate-200 rounded-lg text-[12px] flex-1 min-w-[180px] outline-none">
         <select id="vehZone" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Zones</option>${ZONES.map(z => `<option ${f.zone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
         <select id="vehStatus" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Status</option>${['en_route', 'returning', 'maintenance', 'idle'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s.replace('_', ' ')}</option>`).join('')}</select>
       </div>
-      <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="tbl w-full text-[11.5px]">
             <thead><tr class="border-b bc border-slate-100">
@@ -1533,12 +1950,12 @@
     const el = document.getElementById('view-alerts');
     el.innerHTML = `
       ${moduleHeader({ title: 'Alerts & Notifications', subtitle: 'Rule-based capacity/overdue alerts, operator broadcasts, and persistent notification log', addLabel: 'Broadcast Alert', addId: 'btnBroadcast', exportDataset: 'alerts', extraBtns })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex flex-wrap gap-2 items-center">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap gap-2 items-center">
         <select id="alType" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Severities</option><option value="critical" ${f.alert_type === 'critical' ? 'selected' : ''}>Critical</option><option value="warning" ${f.alert_type === 'warning' ? 'selected' : ''}>Warning</option><option value="info" ${f.alert_type === 'info' ? 'selected' : ''}>Info</option></select>
         <select id="alStatus" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Status</option><option value="open" ${f.status === 'open' ? 'selected' : ''}>Open</option><option value="acknowledged" ${f.status === 'acknowledged' ? 'selected' : ''}>Acknowledged</option><option value="resolved" ${f.status === 'resolved' ? 'selected' : ''}>Resolved</option></select>
       </div>
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div class="lg:col-span-2 cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+        <div class="lg:col-span-2 cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
           <div class="px-4 py-2.5 border-b bc border-slate-100 font-semibold text-[12px] tm">System & Broadcast Alerts (${items.length})</div>
           <div class="divide-y bc divide-slate-100">
             ${items.length ? items.map(a => `<div class="p-3.5 flex items-start justify-between gap-3">
@@ -1559,7 +1976,7 @@
             </div>`).join('') : '<div class="p-8 text-center text-slate-400 text-[12px]">No alerts match filters.</div>'}
           </div>
         </div>
-        <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+        <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
           <div class="px-4 py-2.5 border-b bc border-slate-100 flex justify-between items-center">
             <span class="font-semibold text-[12px] tm">Notification Log</span>
             <button id="alMarkRead" class="text-[10px] font-semibold text-blue-600 hover:underline cursor-pointer">Mark all read</button>
@@ -1640,19 +2057,19 @@
     const el = document.getElementById('view-analytics');
     const printBtn = `<button id="btnPrintReport" class="h-8 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-lg flex items-center gap-1.5 text-[11px] font-bold cursor-pointer"><i class="fa-solid fa-print text-[10px]"></i>Print / Save PDF</button>`;
     el.innerHTML = `
-      ${moduleHeader({ title: 'Analytics & Reports', subtitle: 'Real-time operational metrics computed directly from SQLite records', exportDataset: 'full_audit', extraBtns: printBtn })}
+      ${moduleHeader({ title: 'Analytics & Reports', subtitle: 'Real-time operational metrics computed directly from database records', exportDataset: 'full_audit', extraBtns: printBtn })}
       <div class="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-        <div class="cd bg-white p-4 rounded-xl border border-slate-100"><p class="text-[10px] font-bold text-slate-400 uppercase">Bins (Active / Total)</p><p class="text-xl font-extrabold tm mt-1">${s.active_bins} / ${s.total_bins}</p><p class="text-[10.5px] text-slate-500 mt-1">Avg Fill: <b>${s.avg_fill_level}%</b> • Full: <b class="text-rose-600">${s.full_bins}</b></p></div>
-        <div class="cd bg-white p-4 rounded-xl border border-slate-100"><p class="text-[10px] font-bold text-slate-400 uppercase">Collections (Done / Pend)</p><p class="text-xl font-extrabold tm mt-1">${s.completed_collections} / ${s.pending_collections}</p><p class="text-[10.5px] text-slate-500 mt-1">Total: ${s.total_collections} • Overdue: <b class="text-amber-600">${s.overdue_collections}</b></p></div>
-        <div class="cd bg-white p-4 rounded-xl border border-slate-100"><p class="text-[10px] font-bold text-slate-400 uppercase">Facility Processing</p><p class="text-xl font-extrabold tm mt-1">${fac.recycling_processed_today} T/day</p><p class="text-[10.5px] text-slate-500 mt-1">Plant Avg Eff: <b class="text-emerald-600">${fac.plant_avg_efficiency}%</b></p></div>
-        <div class="cd bg-white p-4 rounded-xl border border-slate-100"><p class="text-[10px] font-bold text-slate-400 uppercase">Fleet & Complaints</p><p class="text-xl font-extrabold tm mt-1">${s.vehicle_utilization_pct}% Util.</p><p class="text-[10.5px] text-slate-500 mt-1">${s.total_vehicles} vehicles • ${s.total_complaints} complaints</p></div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80"><p class="text-[10px] font-bold text-slate-400 uppercase">Bins (Active / Total)</p><p class="text-xl font-extrabold tm mt-1">${s.active_bins} / ${s.total_bins}</p><p class="text-[10.5px] text-slate-500 mt-1">Avg Fill: <b>${s.avg_fill_level}%</b> • Full: <b class="text-rose-600">${s.full_bins}</b></p></div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80"><p class="text-[10px] font-bold text-slate-400 uppercase">Collections (Done / Pend)</p><p class="text-xl font-extrabold tm mt-1">${s.completed_collections} / ${s.pending_collections}</p><p class="text-[10.5px] text-slate-500 mt-1">Total: ${s.total_collections} • Overdue: <b class="text-amber-600">${s.overdue_collections}</b></p></div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80"><p class="text-[10px] font-bold text-slate-400 uppercase">Facility Processing</p><p class="text-xl font-extrabold tm mt-1">${fac.recycling_processed_today} T/day</p><p class="text-[10.5px] text-slate-500 mt-1">Plant Avg Eff: <b class="text-emerald-600">${fac.plant_avg_efficiency}%</b></p></div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80"><p class="text-[10px] font-bold text-slate-400 uppercase">Fleet & Complaints</p><p class="text-xl font-extrabold tm mt-1">${s.vehicle_utilization_pct}% Util.</p><p class="text-[10.5px] text-slate-500 mt-1">${s.total_vehicles} vehicles • ${s.total_complaints} complaints</p></div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div class="cd bg-white p-4 rounded-xl border border-slate-100"><h3 class="text-[12.5px] font-bold tm mb-3">Waste Collected Over Last 7 Days (Tons)</h3><div class="h-60"><canvas id="anTimeChart"></canvas></div></div>
-        <div class="cd bg-white p-4 rounded-xl border border-slate-100"><h3 class="text-[12.5px] font-bold tm mb-3">Waste Collection by Nashik Zone (Tons)</h3><div class="h-60"><canvas id="anAreaChart"></canvas></div></div>
-        <div class="cd bg-white p-4 rounded-xl border border-slate-100"><h3 class="text-[12.5px] font-bold tm mb-3">Recycling & Plant Capacity vs Current Load (T/day)</h3><div class="h-56"><canvas id="anFacChart"></canvas></div></div>
-        <div class="cd bg-white p-4 rounded-xl border border-slate-100"><h3 class="text-[12.5px] font-bold tm mb-3">Citizen Complaints by Status</h3><div class="h-56"><canvas id="anCmpChart"></canvas></div></div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80"><h3 class="text-[12.5px] font-bold tm mb-3">Waste Collected Over Last 7 Days (Tons)</h3><div class="h-60"><canvas id="anTimeChart"></canvas></div></div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80"><h3 class="text-[12.5px] font-bold tm mb-3">Waste Collection by Nashik Zone (Tons)</h3><div class="h-60"><canvas id="anAreaChart"></canvas></div></div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80"><h3 class="text-[12.5px] font-bold tm mb-3">Recycling & Plant Capacity vs Current Load (T/day)</h3><div class="h-56"><canvas id="anFacChart"></canvas></div></div>
+        <div class="cd sw-card bg-white p-5 rounded-2xl border border-slate-200/80"><h3 class="text-[12.5px] font-bold tm mb-3">Citizen Complaints by Status</h3><div class="h-56"><canvas id="anCmpChart"></canvas></div></div>
       </div>
     `;
 
@@ -1708,15 +2125,17 @@
     const items = data.items || [];
 
     const el = document.getElementById('view-complaints');
+    const title = isCitizen() ? 'My Waste Complaints' : 'Citizen Complaint Management';
+    const subtitle = isCitizen() ? 'Track all issues you have submitted to Nashik Municipal Corporation' : 'Track, assign, and resolve Nashik citizen waste grievances';
     el.innerHTML = `
-      ${moduleHeader({ title: 'Citizen Complaint Management', subtitle: 'Track, assign, and resolve Nashik citizen waste grievances', addLabel: 'Submit Complaint', addId: 'btnAddCmp', exportDataset: 'complaints' })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex flex-wrap gap-2">
+      ${moduleHeader({ title, subtitle, addLabel: 'Submit Complaint', addId: 'btnAddCmp', exportDataset: isCitizen() ? '' : 'complaints' })}
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex flex-wrap gap-2">
         <input id="cmpSearch" value="${esc(f.search)}" placeholder="Search ticket, citizen, location..." class="ib h-8 px-3 border border-slate-200 rounded-lg text-[12px] flex-1 min-w-[180px] outline-none">
         <select id="cmpZone" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Zones</option>${ZONES.map(z => `<option ${f.zone === z ? 'selected' : ''}>${esc(z)}</option>`).join('')}</select>
         <select id="cmpStatus" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Status</option>${['open', 'in_progress', 'resolved', 'rejected'].map(s => `<option value="${s}" ${f.status === s ? 'selected' : ''}>${s.replace('_', ' ')}</option>`).join('')}</select>
         <select id="cmpPrio" class="ib h-8 px-2.5 border border-slate-200 rounded-lg text-[11.5px] bg-white"><option value="">All Priorities</option>${['Low', 'Medium', 'High', 'Urgent'].map(p => `<option ${f.priority === p ? 'selected' : ''}>${p}</option>`).join('')}</select>
       </div>
-      <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="tbl w-full text-[11.5px]">
             <thead><tr class="border-b bc border-slate-100">
@@ -1746,12 +2165,12 @@
       </div>
     `;
 
-    // Note: allow any logged-in user (even viewer) to submit a complaint if desired, or add button
+    // Note: allow any logged-in user to submit a complaint
     el.querySelector('#cmpSearch').addEventListener('change', e => { f.search = e.target.value; loadComplaintsView(); });
     el.querySelector('#cmpZone').addEventListener('change', e => { f.zone = e.target.value; loadComplaintsView(); });
     el.querySelector('#cmpStatus').addEventListener('change', e => { f.status = e.target.value; loadComplaintsView(); });
     el.querySelector('#cmpPrio').addEventListener('change', e => { f.priority = e.target.value; loadComplaintsView(); });
-    el.querySelector('#btnAddCmp')?.addEventListener('click', () => openComplaintModal());
+    el.querySelector('#btnAddCmp')?.addEventListener('click', () => openComplaintModal(isCitizen() ? { citizen_name: state.user.full_name, zone: state.user.zone || 'Panchavati', category: 'Overflowing Bin', priority: 'Medium' } : null));
     el.querySelectorAll('.cm-v').forEach(b => b.addEventListener('click', () => openComplaintModal(items.find(x => x.id === +b.dataset.id), true)));
     el.querySelectorAll('.cm-e').forEach(b => b.addEventListener('click', () => openComplaintModal(items.find(x => x.id === +b.dataset.id), false)));
     el.querySelectorAll('.cm-d').forEach(b => b.addEventListener('click', () => {
@@ -1765,7 +2184,7 @@
   }
 
   function openComplaintModal(cmp = null, readOnly = false) {
-    const isEdit = !!cmp;
+    const isEdit = !!(cmp && cmp.id);
     const binOpts = [{ value: '', label: 'Not linked' }, ...state.refs.bins.map(b => ({ value: b.id, label: `${b.bin_code} (${b.zone})` }))];
     const fields = isEdit ? [
       { name: 'ticket_code', label: 'Ticket Code', disabled: true },
@@ -1801,7 +2220,7 @@
           await api('/api/complaints', { method: 'POST', body: JSON.stringify(payload) });
           toast('Citizen complaint submitted', 'ok');
         }
-        await loadComplaintsView();
+        await loadActiveView();
         await refreshNotifications();
       },
     });
@@ -1811,7 +2230,7 @@
   async function loadUsersView() {
     const el = document.getElementById('view-users');
     if (!isAdmin()) {
-      el.innerHTML = `<div class="cd bg-white rounded-xl border border-slate-100 p-10 text-center">
+      el.innerHTML = `<div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-10 text-center">
         <i class="fa-solid fa-lock text-2xl text-slate-300 mb-2"></i>
         <h3 class="text-sm font-bold tm text-slate-800">Administrator Access Required</h3>
         <p class="text-[12px] text-slate-500 mt-1">Only administrators can manage user accounts and roles.</p>
@@ -1825,10 +2244,10 @@
 
     el.innerHTML = `
       ${moduleHeader({ title: 'User Management', subtitle: 'Manage administrator, operator, and auditor accounts', addLabel: 'Add User', addId: 'btnAddUser' })}
-      <div class="cd bg-white rounded-xl border border-slate-100 p-3 flex gap-2">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-3 flex gap-2">
         <input id="usrSearch" value="${esc(f.search)}" placeholder="Search username, full name, email..." class="ib h-8 px-3 border border-slate-200 rounded-lg text-[12px] flex-1 outline-none">
       </div>
-      <div class="cd bg-white rounded-xl border border-slate-100 overflow-hidden">
+      <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="tbl w-full text-[11.5px]">
             <thead><tr class="border-b bc border-slate-100">
@@ -1882,7 +2301,7 @@
         { name: 'full_name', label: 'Full Name', required: true, placeholder: 'Full name' },
         { name: 'email', label: 'Email', type: 'email', required: true, placeholder: 'user@nashiksmartwaste.gov.in' },
         { name: 'password', label: isEdit ? 'New Password (leave blank to keep)' : 'Password (min 6 chars)', type: 'password', required: !isEdit, omitIfEmpty: isEdit },
-        { name: 'role', label: 'Role', type: 'select', options: ['admin', 'operator', 'viewer'], required: true },
+        { name: 'role', label: 'Role', type: 'select', options: ['admin', 'operator', 'viewer', 'citizen'], required: true },
         { name: 'zone', label: 'Assigned Zone', type: 'select', options: ['All Zones', ...ZONES], required: true },
         { name: 'status', label: 'Status', type: 'select', options: ['active', 'inactive'], full: true, required: true },
       ],
@@ -1908,7 +2327,7 @@
     el.innerHTML = `
       ${moduleHeader({ title: 'System Settings', subtitle: 'Configure alert thresholds, operational parameters, and municipal metadata' })}
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <form id="settingsForm" class="lg:col-span-2 cd bg-white rounded-xl border border-slate-100 p-5 space-y-4">
+        <form id="settingsForm" class="lg:col-span-2 cd sw-card bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="sm:col-span-2">
               <label class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">Municipality / Authority Name</label>
@@ -1940,7 +2359,7 @@
           </div>
           ${isAdmin() ? `<div class="pt-2 flex justify-end"><button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-[12px] font-bold rounded-lg cursor-pointer">Save Settings & Re-evaluate Rules</button></div>` : `<p class="text-[11px] text-amber-600 font-medium">Read-only: Administrator role required to modify system settings.</p>`}
         </form>
-        <div class="cd bg-white rounded-xl border border-slate-100 p-5 space-y-3">
+        <div class="cd sw-card bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3">
           <h3 class="text-[13px] font-bold tm text-slate-800">Active Session</h3>
           <div class="text-[11.5px] space-y-2 ts text-slate-600">
             <p><span class="text-slate-400 block text-[10px] uppercase font-bold">Signed In As</span><b class="tm">${esc(state.user.full_name)}</b> (@${esc(state.user.username)})</p>
@@ -2071,46 +2490,114 @@
       });
     });
 
-    // Public Citizen Portal on Login Screen
-    document.getElementById('openPublicPortalBtn').addEventListener('click', () => {
-      document.getElementById('loginForm').classList.add('hidden');
-      document.getElementById('publicPortalForm').classList.remove('hidden');
-      document.getElementById('pubSuccess').classList.add('hidden');
-      document.getElementById('pubErr').classList.add('hidden');
+    // Staff Login vs Citizen Login & Registration Tabs
+    const tabStaffBtn = document.getElementById('tabStaffLogin');
+    const tabCitBtn = document.getElementById('tabCitizenLogin');
+    const staffForm = document.getElementById('loginForm');
+    const citLoginForm = document.getElementById('citizenLoginForm');
+    const citRegForm = document.getElementById('citizenRegForm');
+    const activeTabCls = 'py-2 px-3 rounded-lg text-[12px] font-bold bg-white text-slate-900 shadow-sm cursor-pointer transition-all flex items-center justify-center gap-1.5';
+    const inactiveTabCls = 'py-2 px-3 rounded-lg text-[12px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer transition-all flex items-center justify-center gap-1.5';
+
+    tabStaffBtn?.addEventListener('click', () => {
+      citLoginForm?.classList.add('hidden');
+      citRegForm?.classList.add('hidden');
+      staffForm?.classList.remove('hidden');
+      tabStaffBtn.className = activeTabCls;
+      if (tabCitBtn) tabCitBtn.className = inactiveTabCls;
     });
-    document.getElementById('backToLoginBtn').addEventListener('click', () => {
-      document.getElementById('publicPortalForm').classList.add('hidden');
-      document.getElementById('loginForm').classList.remove('hidden');
+    tabCitBtn?.addEventListener('click', () => {
+      staffForm?.classList.add('hidden');
+      citRegForm?.classList.add('hidden');
+      citLoginForm?.classList.remove('hidden');
+      tabCitBtn.className = activeTabCls;
+      if (tabStaffBtn) tabStaffBtn.className = inactiveTabCls;
     });
-    document.getElementById('publicPortalForm').addEventListener('submit', async e => {
+    document.getElementById('openCitRegBtn')?.addEventListener('click', () => {
+      citLoginForm?.classList.add('hidden');
+      citRegForm?.classList.remove('hidden');
+      document.getElementById('citRegErr')?.classList.add('hidden');
+    });
+    document.getElementById('backToCitLoginBtn')?.addEventListener('click', () => {
+      citRegForm?.classList.add('hidden');
+      citLoginForm?.classList.remove('hidden');
+    });
+
+    const wirePassToggle = (btnId, inputId) => {
+      document.getElementById(btnId)?.addEventListener('click', e => {
+        const inp = document.getElementById(inputId);
+        const icon = e.currentTarget.querySelector('i');
+        if (inp.type === 'password') {
+          inp.type = 'text';
+          icon.className = 'fa-regular fa-eye-slash text-xs';
+        } else {
+          inp.type = 'password';
+          icon.className = 'fa-regular fa-eye text-xs';
+        }
+      });
+    };
+    wirePassToggle('toggleLoginPass', 'loginPass');
+    wirePassToggle('toggleCitPass', 'citPass');
+
+    // Citizen Sign In
+    citLoginForm?.addEventListener('submit', async e => {
       e.preventDefault();
-      const formEl = e.target;
-      const btn = document.getElementById('pubSubmitBtn');
-      const okBox = document.getElementById('pubSuccess');
-      const errBox = document.getElementById('pubErr');
-      okBox.classList.add('hidden');
+      const errBox = document.getElementById('citLoginErr');
+      const errTxt = document.getElementById('citLoginErrTxt');
+      const btn = document.getElementById('citLoginBtn');
       errBox.classList.add('hidden');
       btn.disabled = true;
-      btn.textContent = 'Submitting...';
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Signing in...</span>';
       try {
-        const fd = new FormData(formEl);
-        const body = Object.fromEntries(fd.entries());
-        const res = await fetch('/api/complaints/public', {
+        const username = document.getElementById('citUser').value.trim();
+        const password = document.getElementById('citPass').value;
+        const data = await api('/api/auth/login', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password }),
+        });
+        state.user = data.user;
+        document.getElementById('citPass').value = '';
+        hideLogin();
+        applyUserChrome();
+        toast(`Welcome, ${state.user.full_name}`, 'ok');
+        await initAfterAuth();
+      } catch (err) {
+        errTxt.textContent = err.message;
+        errBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Sign In to Citizen Portal</span><i class="fa-solid fa-arrow-right text-xs"></i>';
+      }
+    });
+
+    // Citizen Self-Registration
+    citRegForm?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const errBox = document.getElementById('citRegErr');
+      const btn = document.getElementById('citRegBtn');
+      errBox.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Creating account...';
+      try {
+        const fd = new FormData(citRegForm);
+        const body = Object.fromEntries(fd.entries());
+        body.username = String(body.username || '').trim().replace(/\s+/g, '_');
+        const data = await api('/api/auth/register-citizen', {
+          method: 'POST',
           body: JSON.stringify(body),
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || 'Submission failed');
-        okBox.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>Complaint submitted! Your tracking ticket is <b>${esc(data.item.ticket_code)}</b>.`;
-        okBox.classList.remove('hidden');
-        formEl.reset();
+        state.user = data.user;
+        citRegForm.reset();
+        hideLogin();
+        applyUserChrome();
+        toast(`Citizen account created! Welcome, ${state.user.full_name}`, 'ok');
+        await initAfterAuth();
       } catch (err) {
         errBox.textContent = err.message;
         errBox.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Submit Complaint';
+        btn.textContent = 'Register & Enter Portal';
       }
     });
 
@@ -2120,18 +2607,14 @@
       if (!e.target.closest('#userDropdown') && !e.target.closest('#userMenuBtn')) uDrop.classList.remove('open');
     });
 
-    // Modals close
-    document.querySelectorAll('.mx').forEach(b => b.addEventListener('click', () => b.closest('.mo').classList.remove('on')));
-    document.querySelectorAll('.mo').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('on'); }));
-
     // Keyboard shortcuts
     document.addEventListener('keydown', e => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); sIn.focus(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); sIn?.focus(); }
       if (e.key === 'Escape') {
-        document.querySelectorAll('.mo.on').forEach(m => m.classList.remove('on'));
-        sDrop.classList.remove('open');
-        nPanel.classList.remove('open');
-        uDrop.classList.remove('open');
+        closeAllModals();
+        sDrop?.classList.remove('open');
+        nPanel?.classList.remove('open');
+        uDrop?.classList.remove('open');
       }
     });
 

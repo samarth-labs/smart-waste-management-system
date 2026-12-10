@@ -42,6 +42,7 @@ Then open your browser to:
 | **Administrator** | `admin` | `Admin@123` | Full access (all 12 modules, User Management, System Settings) |
 | **Operator** | `operator` | `Operator@123` | Operational CRUD (Bins, Collections, Routes, Facilities, Fleet, Alerts, Complaints) |
 | **Viewer / Auditor** | `auditor` | `Viewer@123` | Read-only dashboard, analytics, and CSV exports |
+| **Citizen** | `citizen` | `Citizen@123` | Citizen Portal (submit complaints, track own tickets, view Nashik bin locator map) |
 
 > Passwords are stored exclusively as salted `PBKDF2-HMAC-SHA256` hashes (200,000 iterations) in SQLite. Authentication uses signed `HttpOnly` session cookies (`smartwaste_session`).
 
@@ -108,8 +109,8 @@ smart weast manege ment systerm/
 
 All `/api/*` endpoints (except `/api/health`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`) require a valid authenticated session cookie.
 
-- **Auth:** `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password`
-- **Dashboard & Analytics:** `GET /api/dashboard/overview`, `GET /api/dashboard/search?q=...`, `GET /api/analytics`, `GET /api/export/{dataset}`
+- **Auth:** `POST /api/auth/login`, `POST /api/auth/register-citizen`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password`
+- **Dashboard & Analytics:** `GET /api/dashboard/overview`, `GET /api/citizen/overview`, `GET /api/dashboard/search?q=...`, `GET /api/analytics`, `GET /api/export/{dataset}`
 - **Waste Bins:** `GET /api/bins`, `POST /api/bins`, `PUT /api/bins/{id}`, `DELETE /api/bins/{id}`
 - **Collections:** `GET /api/collections`, `POST /api/collections`, `PUT /api/collections/{id}`, `DELETE /api/collections/{id}`
 - **Routes:** `GET /api/routes`, `POST /api/routes`, `PUT /api/routes/{id}`, `DELETE /api/routes/{id}`

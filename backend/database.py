@@ -187,7 +187,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT 'operator' CHECK (role IN ('admin', 'operator', 'viewer')),
+    role TEXT NOT NULL DEFAULT 'operator' CHECK (role IN ('admin', 'operator', 'viewer', 'citizen')),
     zone TEXT NOT NULL DEFAULT 'All Zones',
     status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
     last_login TEXT,
@@ -337,6 +337,7 @@ CREATE TABLE IF NOT EXISTS citizen_reports (
     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'in_progress', 'resolved', 'rejected')),
     resolution_notes TEXT NOT NULL DEFAULT '',
     assigned_to INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    submitted_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -352,24 +353,64 @@ CREATE TABLE IF NOT EXISTS system_settings (
 
 
 def init_schema(conn: Any) -> None:
-    """Create all tables and indexes if they do not exist (SQLite or PostgreSQL)."""
+    """Create all tables and indexes if they do not exist (SQLite or PostgreSQL), plus safe migrations."""
     if DATABASE_URL:
         exists = conn.execute("SELECT to_regclass('public.users')").fetchone()[0]
-        if exists:
-            return
-        pg_schema = (BASE_DIR / "supabase_schema.sql").read_text(encoding="utf-8")
-        conn.executescript(pg_schema)
+        if not exists:
+            pg_schema = (BASE_DIR / "supabase_schema.sql").read_text(encoding="utf-8")
+            conn.executescript(pg_schema)
+        else:
+            # Ensure citizen role constraint and submitted_by column exist on existing Supabase DB
+            conn.execute("ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check")
+            conn.execute("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'operator', 'viewer', 'citizen'))")
+            conn.execute("ALTER TABLE citizen_reports ADD COLUMN IF NOT EXISTS submitted_by BIGINT REFERENCES users(id) ON DELETE SET NULL")
     else:
         conn.executescript(SCHEMA_SQL)
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(citizen_reports)").fetchall()]
+        if "submitted_by" not in cols:
+            conn.execute("ALTER TABLE citizen_reports ADD COLUMN submitted_by INTEGER REFERENCES users(id) ON DELETE SET NULL")
+        # Rebuild users table in SQLite only if old role CHECK constraint lacks 'citizen'
+        tbl_sql = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").fetchone()
+        if tbl_sql and "'citizen'" not in (tbl_sql[0] or ""):
+            conn.execute("PRAGMA foreign_keys = OFF;")
+            conn.executescript("""
+                CREATE TABLE users_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    username TEXT NOT NULL UNIQUE,
+                    full_name TEXT NOT NULL,
+                    email TEXT NOT NULL UNIQUE,
+                    password_hash TEXT NOT NULL,
+                    role TEXT NOT NULL DEFAULT 'operator' CHECK (role IN ('admin', 'operator', 'viewer', 'citizen')),
+                    zone TEXT NOT NULL DEFAULT 'All Zones',
+                    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
+                    last_login TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                INSERT INTO users_new SELECT * FROM users;
+                DROP TABLE users;
+                ALTER TABLE users_new RENAME TO users;
+            """)
+            conn.execute("PRAGMA foreign_keys = ON;")
 
 
-def seed_initial_data(conn: sqlite3.Connection) -> bool:
+def seed_initial_data(conn: Any) -> bool:
     """Populate realistic Nashik demonstration data only if the database is empty.
 
     Returns True if seeding was performed, False if data already existed.
     """
     existing_users = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
     if existing_users > 0:
+        has_citizen = conn.execute("SELECT id FROM users WHERE username = ?", ("citizen",)).fetchone()
+        if not has_citizen:
+            now_iso = utc_now_iso()
+            conn.execute(
+                """
+                INSERT INTO users (username, full_name, email, password_hash, role, zone, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                ("citizen", "Aarav Deshmukh", "aarav.citizen@nashik.in", _hash_seed_password("Citizen@123"), "citizen", "Panchavati", "active", now_iso, now_iso),
+            )
         return False
 
     now = datetime.now(timezone.utc)
@@ -387,6 +428,7 @@ def seed_initial_data(conn: sqlite3.Connection) -> bool:
         ("operator", "Rohan Kulkarni", "rohan.kulkarni@nashiksmartwaste.gov.in", _hash_seed_password("Operator@123"), "operator", "Panchavati", "active"),
         ("supervisor", "Sneha Deshmukh", "sneha.deshmukh@nashiksmartwaste.gov.in", _hash_seed_password("Operator@123"), "operator", "Satpur Industrial", "active"),
         ("auditor", "Amit Joshi", "amit.joshi@nashiksmartwaste.gov.in", _hash_seed_password("Viewer@123"), "viewer", "CIDCO", "active"),
+        ("citizen", "Aarav Deshmukh", "aarav.citizen@nashik.in", _hash_seed_password("Citizen@123"), "citizen", "Panchavati", "active"),
     ]
     conn.executemany(
         """

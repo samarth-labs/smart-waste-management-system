@@ -17,7 +17,7 @@ class UserCreate(BaseModel):
     full_name: str = Field(..., min_length=2, max_length=120)
     email: str = Field(..., min_length=5, max_length=120)
     password: str = Field(..., min_length=6, max_length=128)
-    role: str = Field("operator", pattern="^(admin|operator|viewer)$")
+    role: str = Field("operator", pattern="^(admin|operator|viewer|citizen)$")
     zone: str = Field("All Zones", min_length=2, max_length=80)
     status: str = Field("active", pattern="^(active|inactive)$")
 
@@ -26,7 +26,7 @@ class UserUpdate(BaseModel):
     full_name: Optional[str] = Field(None, min_length=2, max_length=120)
     email: Optional[str] = Field(None, min_length=5, max_length=120)
     password: Optional[str] = Field(None, min_length=6, max_length=128)
-    role: Optional[str] = Field(None, pattern="^(admin|operator|viewer)$")
+    role: Optional[str] = Field(None, pattern="^(admin|operator|viewer|citizen)$")
     zone: Optional[str] = Field(None, min_length=2, max_length=80)
     status: Optional[str] = Field(None, pattern="^(active|inactive)$")
 
